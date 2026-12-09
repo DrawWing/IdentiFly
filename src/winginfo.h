@@ -67,9 +67,6 @@ public:
     double getResolution() const;
 
 private:
-//    QString softName; //software name
-//    double softVer; //software version
-//    int exposureTime;
     std::vector< Coord > landmarks;
     std::vector< Coord > scaleBar; //two points to define scalebar - optional
     std::vector< int > sequence; //sequence in which points are fitted - optional

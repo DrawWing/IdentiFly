@@ -206,12 +206,11 @@ void View::deleteSelected()
     {
         QGraphicsItem * item = selected.back();
         scene->removeItem(item);
-        std::vector< QGraphicsItem * >::iterator iter;
-        for(iter = itemsPtr.begin(); iter != itemsPtr.end(); iter++)
+        for(unsigned i = 0; i < itemsPtr.size(); ++i)
         {
-            if(*iter == item)
+            if(itemsPtr[i] == item)
             {
-                itemsPtr.erase(iter);
+                itemsPtr.erase(itemsPtr.begin() + i);
                 break;
             }
         }

@@ -1225,12 +1225,16 @@ void MainWindow::import()
         if(!imageInfo.isAbsolute())
             imageInfo.setFile(inFileInfo.absolutePath() + "/" + imageName);
 
-        dwImage image(imageInfo.absoluteFilePath());
+        QString fileName = imageInfo.absoluteFilePath();
+        statusBar()->showMessage(tr("Importing file: %1").arg(fileName));
+
+        dwImage image(fileName);
         if(image.isNull()) {
-            statusBar()->showMessage(tr("Cannot open file %1").arg(imageInfo.absoluteFilePath()), 2000);
+            statusBar()->showMessage(tr("Cannot open file %1").arg(fileName), 2000);
             continue;
         }
-        statusBar()->showMessage(tr("Importing %1").arg(imageInfo.absoluteFilePath()));
+        statusBar()->showMessage(tr("Importing %1").arg(fileName));
+        QApplication::processEvents();
 
         rcl.flip(image.height());
         WingInfo pngInfo;

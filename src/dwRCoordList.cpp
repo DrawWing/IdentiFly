@@ -88,9 +88,8 @@ dwRCoordList::dwRCoordList(QTextStream & in)
 dwRCoordList::dwRCoordList(const std::vector< Coord > & coords)
 {
     id = "";
-    std::vector< Coord >::const_iterator iter = coords.begin();
-    for(unsigned i = 0; i < coords.size(); ++i, iter++){ // point 19 cannot be used for calculations
-        realCoord pxl(iter->dx(), iter->dy());
+    for(unsigned i = 0; i < coords.size(); ++i){ // point 19 cannot be used for calculations
+        realCoord pxl(coords[i].dx(), coords[i].dy());
         theList.push_back(pxl);
     }
     validSize = theList.size();
@@ -110,21 +109,18 @@ void dwRCoordList::setList(const std::vector< Coord > & inList)
 dwRCoordList::dwRCoordList(const std::vector< realCoord > & coords)
 {
     id = "";
-    std::vector< realCoord >::const_iterator iter = coords.begin();
-    for(unsigned i = 0; i < coords.size(); ++i, iter++){ // point 19 cannot be used for calculations
-        theList.push_back(*iter);
+    for(unsigned i = 0; i < coords.size(); ++i){ // point 19 cannot be used for calculations
+        theList.push_back(coords[i]);
     }
     validSize = theList.size();
 }
 
-//remove iterator as in lower method
 void dwRCoordList::fromRealPxls(const std::vector< realCoord > & pixels)
 {
     theList.clear();
     id = "";
-    std::vector< realCoord >::const_iterator iter = pixels.begin();
-    for(unsigned i = 0; i < pixels.size(); ++i, iter++){
-        theList.push_back(*iter);
+    for(unsigned i = 0; i < pixels.size(); ++i){
+        theList.push_back(pixels[i]);
     }
     validSize = theList.size();
 }
@@ -229,18 +225,14 @@ realCoord dwRCoordList::centroid(void) const
 
 void dwRCoordList::translate(realCoord thePnt)
 {
-    std::vector< realCoord >::iterator iter;
-    for(iter = theList.begin(); iter != theList.end(); ++iter){
-        *iter -= thePnt;
-    }
+    for(unsigned i = 0; i < theList.size(); ++i)
+        theList[i] -= thePnt;
 }
 
 void dwRCoordList::add(realCoord thePnt)
 {
-    std::vector< realCoord >::iterator iter;
-    for(iter = theList.begin(); iter != theList.end(); ++iter){
-        *iter += thePnt;
-    }
+    for(unsigned i = 0; i < theList.size(); ++i)
+        theList[i] += thePnt;
 }
 
 // does no uses validSize!!!
@@ -309,18 +301,14 @@ double dwRCoordList::rotationAngle(const dwRCoordList & reference) const
 }
 void dwRCoordList::rotate(const double angle)
 {
-    std::vector< realCoord >::iterator iter;
-    for(iter = theList.begin(); iter != theList.end(); iter++){
-        iter->rotate(angle);
-    }
+    for(unsigned i = 0; i < theList.size(); ++i)
+        theList[i].rotate(angle);
 }
 
 void dwRCoordList::scale(const double factor)
 {
-    std::vector< realCoord >::iterator iter;
-    for(iter = theList.begin(); iter != theList.end(); iter++){
-        (*iter) *= factor;
-    }
+    for(unsigned i = 0; i < theList.size(); ++i)
+        theList[i] *= factor;
 }
 
 double dwRCoordList::squaredDist(const dwRCoordList &reference) const

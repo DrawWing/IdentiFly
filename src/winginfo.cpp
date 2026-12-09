@@ -42,8 +42,6 @@ void WingInfo::clear()
     outlineIndex = 0;
     scaleRef = 0.0;
     resolution = 0.0;
-//    exposureTime = 0;
-//    fitSize = 0;
 }
 
 
@@ -579,18 +577,17 @@ QString WingInfo::toTxtRow() const
 void WingInfo::setLandmarks(std::vector< Coord > & newJ)
 {
     landmarks.clear();
-	std::vector< Coord >::iterator iter;
-	for(iter = newJ.begin(); iter != newJ.end(); iter++){
-        landmarks.push_back(*iter);
-	}
+    landmarks.reserve(newJ.size());
+    for(unsigned i = 0; i < newJ.size(); ++i)
+        landmarks.push_back(newJ[i]);
 }
 
 void WingInfo::setLandmarks( const std::vector< realCoord > & newJ)
 {
     landmarks.clear();
-    std::vector< realCoord >::const_iterator iter;
-    for(iter = newJ.begin(); iter != newJ.end(); iter++){
-        Coord pxl(iter->dx(),iter->dy());
+    landmarks.reserve(newJ.size());
+    for(unsigned i = 0; i < newJ.size(); ++i) {
+        Coord pxl(newJ[i].dx(), newJ[i].dy());
         landmarks.push_back(pxl);
     }
 }
