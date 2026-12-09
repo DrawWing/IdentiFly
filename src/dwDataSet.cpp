@@ -34,30 +34,20 @@ dwDataSet::dwDataSet()
     id = "";
 }
 
-void dwDataSet::fromCsv(const QString & resources)
-{
-    QFile inFile(resources);
-    if (!inFile.open(QIODevice::ReadOnly | QIODevice::Text))
-        return;
-
-    QTextStream inStream(&inFile);
-    readHeader(inStream);
-
-    while(!inStream.atEnd())
-    {
-        dwData data;
-        data.fromCsv(inStream);
-        dataSet.push_back(data);
-    }
-    inFile.close();
-    id = resources;
-}
-
-void dwDataSet::fromTps(const QString & resources)
+QString dwDataSet::fromCsv(const QString & resources)
 {
     dwRclList rcl;
-    rcl.fromTps(resources);
+    QString error = rcl.readCsv(resources);
     fromRclList(rcl);
+    return error;
+}
+
+QString dwDataSet::fromTps(const QString & resources)
+{
+    dwRclList rcl;
+    QString error = rcl.readTps(resources);
+    fromRclList(rcl);
+    return error;
 }
 
 void dwDataSet::fromXml(const QDomElement & inElement)
@@ -162,6 +152,7 @@ void dwDataSet::fromCvMatDouble(const cv::Mat & inMat)
 void dwDataSet::fromRclList(const dwRclList & inList)
 {
     dataSet.clear();
+    header.clear();
     std::vector< dwRCoordList > inVec = inList.list();
     for(unsigned i = 0; i < inVec.size(); ++i)
     {
@@ -170,7 +161,11 @@ void dwDataSet::fromRclList(const dwRclList & inList)
         dataSet.push_back(inData);
     }
 
-    header.clear();
+    if(inVec.empty()) {
+        id = inList.getId();
+        return;
+    }
+
     dwRCoordList pointList = inVec[0];
     for (unsigned i=0; i < pointList.size(); ++i)
     {

@@ -12,7 +12,6 @@ LIBS += C:\programs32\opencv-build\bin\libopencv_ml481.dll
 LIBS += C:\programs32\opencv-build\bin\libopencv_imgcodecs481.dll
 
 SOURCES += \
-    src/TPS.cpp \
     src/coord.cpp \
     src/dwAdjust.cpp \
     src/dwChisqr.cpp \
@@ -42,7 +41,6 @@ SOURCES += \
     src/winginfo.cpp
 
 HEADERS += \
-    src/TPS.h \
     src/coord.h \
     src/dwAdjust.h \
     src/dwChisqr.h \

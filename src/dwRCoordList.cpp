@@ -474,34 +474,6 @@ QString dwRCoordList::toXml(void) const
     return out;
 }
 
-//does not read file name and comments
-//lepiej gdyby byl konstrktorem 
-//data from file are appended to the end of the list
-void dwRCoordList::fromTps(const QString & resources)
-{
-    QFile in_file(resources);
-    if (!in_file.open(QIODevice::ReadOnly | QIODevice::Text))
-        return;
-
-    QTextStream in(&in_file);
-    QString ln = in.readLine();
-    if( ln.startsWith("LM=") ){
-        ln.remove(0,3); //first 3 characters
-        bool ok;
-        int lm = ln.toInt(&ok);
-        if(ok){
-            for(int i = 0; i < lm; i++){
-                double x;
-                double y;
-                in >> x >> y; //no check whether anything is actually read
-                realCoord pxl(x,y);
-                theList.push_back(pxl);
-            }
-            validSize = theList.size();
-        }
-    }
-}
-
 void dwRCoordList::fromTxt(const QString & resources)
 {
     QFile inFile(resources);

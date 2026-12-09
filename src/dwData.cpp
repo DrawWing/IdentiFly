@@ -18,6 +18,7 @@
 #include <QRegularExpression>
 
 #include "dwData.h"
+#include "dwRclList.h"
 #include "winginfo.h"
 
 dwData::dwData()
@@ -175,27 +176,13 @@ QString dwData::toCsv() const
 
 QString dwData::toTPS() const
 {
-    if (data.size() % 2 != 0 || data.size() == 0)
+    dwRCoordList rcl = toRCoordList();
+    if(rcl.size() == 0)
         return QString();
 
-    unsigned n = data.size()/2;
-    QString outString = QString("LM=%1/n").arg(n);
-
-    unsigned i = 0;
-    while(i < data.size())
-    {
-        double x = data[i];
-        double y;
-        ++i;
-        if(i < data.size())
-        {
-            y = data[i];
-            outString += QString("%1 %2/n").arg(x, y);
-        }
-        ++i;
-    }
-    outString += QString("IMAGE=%1/n").arg(id);
-    return outString;
+    dwRclList rclList;
+    rclList.push_back(rcl);
+    return rclList.toTps();
 }
 
 QString dwData::toXml() const

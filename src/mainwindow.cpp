@@ -29,7 +29,6 @@
 #include "mainwindow.h"
 #include "outline.h" // crop
 #include "thresholdDialog.h" // crop
-#include "TPS.h"
 #include "txtwindow.h"
 #include "dwAdjust.h"
 #include "dwPairLR.h"
@@ -103,8 +102,8 @@ void MainWindow::createActions()
     removeFileAct->setShortcut(tr("Ctrl+T"));
     connect(removeFileAct, SIGNAL(triggered()), this, SLOT(removeFile()));
 
-    importTpsAct = new QAction(tr("&Import TPS"), this);
-    connect(importTpsAct, SIGNAL(triggered()), this, SLOT(importTps()));
+    importAct = new QAction(tr("&Import"), this);
+    connect(importAct, SIGNAL(triggered()), this, SLOT(import()));
 
     exportDataAct = new QAction(tr("&Export"), this);
     connect(exportDataAct, SIGNAL(triggered()), this, SLOT(exportData()));
@@ -344,7 +343,7 @@ void MainWindow::createMenus()
     fileMenu->addAction(saveAsAct);
     fileMenu->addAction(removeFileAct);
 
-    fileMenu->addAction(importTpsAct);
+    fileMenu->addAction(importAct);
     fileMenu->addAction(exportDataAct);
     fileMenu->addAction(exportDataDirAct);
     fileMenu->addAction(reconfigAct);
@@ -1016,7 +1015,6 @@ void MainWindow::addDirPrefix()
 
     QDir inDir( inDirName );
     dwFileRename renamer;
-    //    renamer.addSufix(inDir);
     renamer.addDirPrefix(inDir);
 }
 
@@ -1145,94 +1143,63 @@ void MainWindow::moveMode()
     moveModeAct->setChecked(true);
 }
 
-//use only local variables
-void MainWindow::importTps()
+void MainWindow::import()
 {
-        QString fileName = QFileDialog::getOpenFileName(this,
-                                  tr("Open File"), filePath, tr("TPS files (*.tps)"));
-        if (fileName.isEmpty())
-            return;
+    dwRclList rclList = getRclData();
+    if(rclList.size() == 0)
+        return;
 
-    //
-        QFile inFile(fileName);
-        if (!inFile.open(QIODevice::ReadOnly | QFile::Text)) {
-            QMessageBox::warning(this, QGuiApplication::applicationDisplayName(),
-                                 tr("Cannot open file %1:\n%2.")
-                                     .arg(fileName, inFile.errorString()));
-            return;
+    QApplication::setOverrideCursor(Qt::WaitCursor);
+
+    std::vector< dwRCoordList > configurations = rclList.list();
+    for(unsigned i = 0; i < configurations.size(); ++i) {
+        dwRCoordList rcl = configurations[i];
+        QString imageName = rcl.getId();
+
+        if(imageName.isEmpty()) {
+            statusBar()->showMessage(tr("Import row %1 has no image ID").arg(i + 1), 2000);
+            continue;
         }
 
-        QTextStream inStream(&inFile);
-        inStream.setCodec("UTF-8");
-        // qt6    inStream.setEncoding(QStringConverter::Utf8);
-        QStringList tpsTxtList;
-        while (!inStream.atEnd())
-        {
-            QString line = inStream.readLine();
-            tpsTxtList.push_back(line);
+        QFileInfo imageInfo(imageName);
+        if(!imageInfo.isAbsolute())
+            imageInfo.setFile(inFileInfo.absolutePath() + "/" + imageName);
+
+        dwImage image(imageInfo.absoluteFilePath());
+        if(image.isNull()) {
+            statusBar()->showMessage(tr("Cannot open file %1").arg(imageInfo.absoluteFilePath()), 2000);
+            continue;
         }
-        inFile.close();
+        statusBar()->showMessage(tr("Importing %1").arg(imageInfo.absoluteFilePath()));
 
-        if(tpsTxtList.size() == 0)
-            return;
+        rcl.flip(image.height());
+        WingInfo pngInfo;
+        pngInfo.setLandmarks(rcl.list());
+        pngInfo.toImg(image);
 
-        TPS tps(tpsTxtList);
-        std::vector< Coord > landmarks = tps.getLandmarks();
-        view->setMarkers(landmarks);
-    //
-
-        QApplication::setOverrideCursor(Qt::WaitCursor);
-        dwRclList tpsList;
-        QString error = tpsList.readTps(fileName);
-        if(!error.isEmpty())
-            QMessageBox::warning(this, tr("Warning"), error);
-
-        QFileInfo inInfo(fileName);
-        std::vector< dwRCoordList > tpsVec = tpsList.list();
-        for(unsigned i = 0; i < tpsVec.size(); ++i){
-            dwRCoordList rcl = tpsVec[i];
-            QString tpsImgName = inInfo.absolutePath() + "/" + rcl.getId();
-            dwImage tpsImg(tpsImgName);
-
-            if (tpsImg.isNull()) {
-                statusBar()->showMessage(tr("Cannot open file %1").arg(tpsImgName), 2000);
-                continue;
+        QString outFileName = imageInfo.absoluteFilePath();
+        if(imageInfo.completeSuffix().compare("dw.png", Qt::CaseInsensitive) != 0) {
+            outFileName = imageInfo.absolutePath() + "/" + imageInfo.baseName() + ".dw.png";
+            QFileInfo outInfo(outFileName);
+            if(outInfo.exists()) {
+                QApplication::restoreOverrideCursor();
+                QMessageBox::StandardButton reply =
+                    QMessageBox::warning(this, tr("Warning"),
+                                         tr("The file %1 exists.\n"
+                                            "Do you want to replace it?").arg(outFileName),
+                                         QMessageBox::Yes | QMessageBox::No, QMessageBox::No);
+                QApplication::setOverrideCursor(Qt::WaitCursor);
+                if(reply == QMessageBox::No)
+                    continue;
             }
-            statusBar()->showMessage(tr("Importing %1").arg(tpsImgName));
-
-            WingInfo pngInfo;
-            rcl.flip(tpsImg.height()); //convert from cartesian to bitmap coordinates
-            std::vector< realCoord > junc = rcl.list();
-            pngInfo.setLandmarks(junc);
-            pngInfo.toImg(tpsImg); //write wing info to image
-
-            QFileInfo tpsInfo(tpsImgName);
-            QString outFileName;
-            if(tpsInfo.completeSuffix() != "dw.png")
-            {
-                outFileName = inInfo.absolutePath() + "/" + tpsInfo.baseName() + ".dw.png"; //new file name
-                QFileInfo outInfo(outFileName);
-                if(outInfo.exists()){
-                    QApplication::restoreOverrideCursor();
-                    QMessageBox::StandardButton reply =
-                            QMessageBox::warning ( this, tr("Warning"),
-                                                   tr("The file %1 exists.\n"
-                                                      "Do you want to replace it?").arg(outFileName),
-                                                   QMessageBox::Yes | QMessageBox::No, QMessageBox::No );
-                    QApplication::setOverrideCursor(Qt::WaitCursor);
-                    if(reply == QMessageBox::No)
-                        continue;
-                }
-            }
-            else
-            {
-                outFileName = inInfo.absolutePath() + "/" + tpsInfo.fileName(); // old file name with path
-            }
-            tpsImg.save( outFileName, "PNG");
         }
-        QApplication::restoreOverrideCursor();
 
-        statusBar()->showMessage(tr("Finished"), 2000);
+        if(!image.save(outFileName, "PNG"))
+            statusBar()->showMessage(tr("Cannot save file %1").arg(outFileName), 2000);
+    }
+
+    QApplication::restoreOverrideCursor();
+    statusBar()->showMessage(tr("Finished"), 2000);
 }
 
 bool MainWindow::saveAsTps(QString & fileName)
@@ -3336,42 +3303,39 @@ void MainWindow::idData()
 dwRclList MainWindow::getRclData()
 {
     dwRclList rcl;
-
-    //choose data
     QString dataName = QFileDialog
         ::getOpenFileName(this, tr("Choose data"), filePath,
-                          tr("Data files .DW.PNG, .CSV, .TPS (*.dw.png *.csv *.tps)"));
+                          tr("Data files .CSV, .TXT, .TPS (*.csv *.txt *.tps)"));
     if(dataName.isEmpty())
         return rcl;
 
-    QFile dataFile(dataName);
-    if (!dataFile.open(QIODevice::ReadOnly))
-    {
+    const QFileInfo dataFileInfo(dataName);
+    const QString suffix = dataFileInfo.suffix();
+
+    QString error;
+    if(suffix.compare("csv", Qt::CaseInsensitive) == 0 ||
+       suffix.compare("txt", Qt::CaseInsensitive) == 0){
+        error = rcl.readCsv(dataName);
+    }else if(suffix.compare("tps", Qt::CaseInsensitive) == 0){
+        error = rcl.readTps(dataName);
+    }else{
         QMessageBox::warning(this, tr("Warning"),
-                             tr("Cannot open file %1:\n%2")
-                                 .arg(dataName, dataFile.errorString()));
+                             tr("Unsupported data file: %1").arg(dataName));
         return rcl;
     }
 
-    QFileInfo dataFileInfo(dataName);
-    inFileInfo = dataFileInfo; // for diagram file
-
-    if(dataFileInfo.completeSuffix() == "dw.png"){
-        dwImage img(dataName);
-        WingInfo localInfo;
-        QString fn = dataFileInfo.fileName();
-        localInfo.fromImg(img);
-        localInfo.setFileName(fn);
-        dwRCoordList theList = localInfo.toCoordList();
-        theList.flip(); //convert to cartesian coordinates
-        rcl.push_back(theList);
-    }else if(dataFileInfo.suffix() == "csv"){
-        dwDataSet dataSet;
-        dataSet.fromCsv(dataName);
-        rcl = dataSet.toRclList();
-    }else if(dataFileInfo.suffix() == "tps"){
-        rcl.fromTps(dataName);
+    if(!error.isEmpty()) {
+        QMessageBox::warning(this, tr("Warning"), error);
+        rcl.clear();
+        return rcl;
     }
+
+    if(rcl.size() == 0) {
+        QMessageBox::warning(this, tr("Warning"),
+                             tr("No landmark configurations found in %1").arg(dataName));
+        return rcl;
+    }
+
     return rcl;
 }
 
@@ -3474,7 +3438,9 @@ void MainWindow::convertCsvTps()
     QFileInfo inFileInfo(inFileName);
 
     dwRclList rcl;
-    rcl.fromCsv(inFileName);
+    QString error = rcl.readCsv(inFileName);
+    if(!error.isEmpty())
+        QMessageBox::warning(this, tr("Warning"), error);
     QString text = rcl.toTps();
 
     QString name = inFileInfo.path() + "/" + inFileInfo.baseName()+".tps";

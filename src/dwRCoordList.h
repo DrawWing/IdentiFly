@@ -52,7 +52,6 @@ public:
     QString toTxt(void) const;
     QString toCsv(void) const;
     QString toXml(void) const;
-    void fromTps(const QString &);
     void fromTxt(const QString & resources);
     void translate(realCoord thePnt);
     void add(realCoord thePnt);

@@ -68,7 +68,7 @@ private slots:
     void addMode();
     void dragMode();
     void moveMode();
-    void importTps();
+    void import();
     bool saveAsTps(QString & fileName);
     void exportData();
     void exportDataDir();
@@ -191,7 +191,7 @@ private:
     QAction *moveModeAct;
     QAction *dragModeAct;
     QAction *addModeAct;
-    QAction *importTpsAct;
+    QAction *importAct;
     QAction *exportDataAct;
     QAction *exportDataDirAct;
     QAction *reconfigAct;

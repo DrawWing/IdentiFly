@@ -31,8 +31,8 @@ class dwDataSet
 {
 public:
     dwDataSet();
-    void fromCsv(const QString & resources);
-    void fromTps(const QString & resources);
+    QString fromCsv(const QString & resources);
+    QString fromTps(const QString & resources);
     void fromXml(const QDomElement & inElement);
     void fromOneDir(const QString & inDirName);
     void fromDirStr(const QDir & inDir);

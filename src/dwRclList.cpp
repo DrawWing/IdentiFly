@@ -52,74 +52,17 @@ void dwRclList::push_back(const dwRCoordList & rcl)
 		maxRcListSize = size;
 }
 
-//does not read file name and comments
-//coordinates are in cartesian coordinates; convert here or elswere
-void dwRclList::fromTps(const QString & resources)
-{
-    QFile in_file(resources);
-    if (!in_file.open(QIODevice::ReadOnly | QIODevice::Text))
-        return;
-
-    QTextStream in(&in_file);
-    id = resources;
-    while (!in.atEnd())
-    {
-        QString ln = in.readLine();
-        //ln = ln.toUpper();
-        if( (ln.startsWith("LM=")) || (ln.startsWith("lm=")) )
-        {
-            ln.remove(0,3); //first 3 characters
-            bool ok;
-            int lm = ln.toInt(&ok);
-            if(ok)
-            {
-                std::vector< realCoord > theVec;
-                for(int i = 0; i < lm; i++)
-                {
-                    double x;
-                    double y;
-                    in >> x >> y; //no check whether anything is actually read
-                    realCoord pxl(x,y);
-                    theVec.push_back(pxl);
-                }
-                dwRCoordList rcl(theVec);
-
-                QString next_ln = in.readLine();
-                next_ln = in.readLine();
-                //next_ln = next_ln.toUpper();
-                if( (next_ln.startsWith("COMMENT=")) || (next_ln.startsWith("comment=")) )
-                    next_ln = in.readLine(); //skip comment
-
-                if( (next_ln.startsWith("IMAGE=")) || (next_ln.startsWith("image=")) ){
-                    next_ln.remove(0,6); //first 6 characters
-                    rcl.setId(next_ln);
-                }else{
-                    rcl.setId("");
-                }
-                rclList.push_back(rcl);
-            }
-        }
-    }
-    for(unsigned i = 0; i < rclList.size(); ++i){
-        int size = rclList[i].size();
-        if(size > maxRcListSize)
-            maxRcListSize = size;
-    }
-    minRcListSize = maxRcListSize;
-    for(unsigned i = 0; i < rclList.size(); ++i){
-        int size = rclList[i].size();
-        if(size < minRcListSize)
-            minRcListSize = size;
-    }
-}
-
 QString dwRclList::readTps(const QString & resources)
 {
     QString error;
 
+    rclList.clear();
+    minRcListSize = 0;
+    maxRcListSize = 0;
+
     QFile in_file(resources);
     if (!in_file.open(QIODevice::ReadOnly | QIODevice::Text))
-        return error;
+        return QString("Unable to open TPS file: %1").arg(resources);
 
     int lineCount = 0;
     QTextStream in(&in_file);
@@ -139,13 +82,15 @@ QString dwRclList::readTps(const QString & resources)
         {
             if(rcl.size() > 0) // not first configuration
             {
-                if(lm != (int) rcl.size())
+                if(rcl.size() > 0 && lm != (int) rcl.size())
                     error += QString("No match between LM and landmarks number before line %1.\n").arg(lineCount);
-                if(!image.isEmpty())
-                    rcl.setId(image);
-                else if(!id.isEmpty())
-                    rcl.setId(id);
-                rclList.push_back(rcl);
+                if(rcl.size() > 0) {
+                    if(!image.isEmpty())
+                        rcl.setId(image);
+                    else if(!id.isEmpty())
+                        rcl.setId(id);
+                    rclList.push_back(rcl);
+                }
 
                 rcl.clear();
                 lm = 0;
@@ -158,23 +103,33 @@ QString dwRclList::readTps(const QString & resources)
             if(!ok)
                 error += QString("Incorrect LM argument in line %1.\n").arg(lineCount);
         }
-        else if( ln[0].isDigit() ) // coordinates
+        else if( !ln.isEmpty() &&
+                 (ln[0].isDigit() || ln[0] == '-' || ln[0] == '+' || ln[0] == '.') ) // coordinates
         {
             if(ln.contains(","))
                 ln.replace(",",".");
 
             QStringList coordList = ln.split(" ", Qt::SkipEmptyParts, Qt::CaseInsensitive);
-            if(coordList.size() > 2)
+            if(coordList.size() > 2) {
                 error += QString("Too many coordinates in line %1.\n").arg(lineCount);
+            }
+            if(coordList.size() < 2) {
+                error += QString("Error reading coordinates in line %1.\n").arg(lineCount);
+                continue;
+            }
 
             bool ok;
             double x = coordList[0].toDouble(&ok);
-            if(!ok)
+            if(!ok) {
                 error += QString("Error reading coordinates in line %1.\n").arg(lineCount);
+                continue;
+            }
 
             double y = coordList[1].toDouble(&ok);
-            if(!ok)
+            if(!ok) {
                 error += QString("Error reading coordinates in line %1.\n").arg(lineCount);
+                continue;
+            }
 
             realCoord pxl(x,y);
             rcl.push_back(pxl);
@@ -192,13 +147,15 @@ QString dwRclList::readTps(const QString & resources)
             id = ln;
         }
     }
-    if(lm != (int) rcl.size())
+    if(rcl.size() > 0 && lm != (int) rcl.size())
         error += QString("No match between LM and landmarks number before line %1.\n").arg(lineCount);
-    if(!image.isEmpty())
-        rcl.setId(image);
-    else if(!id.isEmpty())
-        rcl.setId(id);
-    rclList.push_back(rcl);
+    if(rcl.size() > 0) {
+        if(!image.isEmpty())
+            rcl.setId(image);
+        else if(!id.isEmpty())
+            rcl.setId(id);
+        rclList.push_back(rcl);
+    }
 
     for(unsigned i = 0; i < rclList.size(); ++i){
         int size = rclList[i].size();
@@ -215,35 +172,102 @@ QString dwRclList::readTps(const QString & resources)
     return error;
 }
 
-void dwRclList::fromCsv(const QString & resources)
+QString dwRclList::readCsv(const QString & resources)
 {
+    rclList.clear();
+    minRcListSize = 0;
+    maxRcListSize = 0;
+
     QFile in_file(resources);
     if (!in_file.open(QIODevice::ReadOnly | QIODevice::Text))
-        return;
+        return QString("Unable to open CSV file: %1").arg(resources);
 
     QTextStream in(&in_file);
-    if(!in.atEnd())
-        in.readLine();
-
     id = resources;
+
+    if(in.atEnd())
+        return QString();
+
+    QString header = in.readLine();
+    int lineCount = 1;
+    QString error;
+    QChar separator;
+    if(header.contains(';'))
+        separator = ';';
+    else if(header.contains(','))
+        separator = ',';
+    else if(header.contains('\t'))
+        separator = '\t';
+    else
+        separator = ',';
+
+    bool hasHeader = false;
+    QStringList headerFields = header.split(separator, Qt::SkipEmptyParts);
+    if(!headerFields.isEmpty())
+        hasHeader = headerFields.first().trimmed().remove('"').toLower() == "id";
+
+    auto readRow = [&](const QString & line, int lineNo) {
+        QString ln = line.trimmed();
+        if(ln.isEmpty())
+            return;
+
+        QStringList fields = ln.split(separator, Qt::SkipEmptyParts);
+        if(fields.size() < 3) {
+            error += QString("Error reading CSV row in line %1.\n").arg(lineNo);
+            return;
+        }
+
+        QString rclId = fields.first().trimmed().remove('"');
+        fields.removeFirst();
+        if(fields.size() % 2 != 0) {
+            error += QString("Incomplete coordinate pair in line %1.\n").arg(lineNo);
+            return;
+        }
+
+        dwRCoordList rcl;
+        rcl.setId(rclId);
+
+        bool valid = true;
+        for(int i = 0; i < fields.size(); i += 2)
+        {
+            QString xText = fields.at(i).trimmed().remove('"');
+            QString yText = fields.at(i + 1).trimmed().remove('"');
+            if(separator == ';') {
+                xText.replace(',', '.');
+                yText.replace(',', '.');
+            }
+
+            bool xOk;
+            bool yOk;
+            double x = xText.toDouble(&xOk);
+            double y = yText.toDouble(&yOk);
+            if(!xOk || !yOk) {
+                valid = false;
+                break;
+            }
+            rcl.push_back(realCoord(x, y));
+        }
+
+        if(!valid) {
+            error += QString("Error reading coordinates in line %1.\n").arg(lineNo);
+        } else if(rcl.size() > 0) {
+            push_back(rcl);
+        }
+    };
+
+    if(!hasHeader)
+        readRow(header, lineCount);
+
     while (!in.atEnd())
     {
-        QString ln = in.readLine();
-        dwRCoordList rcl;
-        rcl.fromCsv(ln,',');
-        rclList.push_back(rcl);
+        ++lineCount;
+        readRow(in.readLine(), lineCount);
     }
-    for(unsigned i = 0; i < rclList.size(); ++i){
-        int size = rclList[i].size();
-        if(size > maxRcListSize)
-            maxRcListSize = size;
-    }
-    minRcListSize = maxRcListSize;
-    for(unsigned i = 0; i < rclList.size(); ++i){
-        int size = rclList[i].size();
-        if(size < minRcListSize)
-            minRcListSize = size;
-    }
+
+    if(rclList.empty())
+        error += QString("No landmark configurations found in %1").arg(resources);
+
+    return error;
 }
 
 void dwRclList::fromVector(const std::vector< dwRCoordList > &inVec)

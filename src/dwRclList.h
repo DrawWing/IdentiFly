@@ -33,8 +33,7 @@ public:
     dwRclList(void);
     dwRCoordList at(unsigned i);
     void push_back(const dwRCoordList & );
-    void fromTps(const QString &);
-    void fromCsv(const QString &);
+    QString readCsv(const QString &);
     void fromVector(const std::vector< dwRCoordList > &inVec);
     QString readTps(const QString &);
     QString toTps(void) const;
