@@ -254,7 +254,7 @@ QString WingInfo::toTxt() const
     data += "\n";
     data += "landmark\tx\ty\n";
     for(unsigned i=0; i < landmarks.size(); i++){
-        Coord pixel = landmarks[i];
+        realCoord pixel = landmarks[i];
         QString s = QString("%1\t%2\t%3\n").arg(i+1).arg(pixel.dx()).arg(imgHeight - pixel.dy());
         data+=s;
     }
@@ -385,8 +385,8 @@ void WingInfo::XmlReconfiguration(QDomDocument XmlDoc)
                  << "of the XML file!";
     }
 
-    std::vector< Coord > oldLandmarks = landmarks;
-    std::vector< Coord > newLandmarks = landmarks;
+    std::vector< realCoord > oldLandmarks = landmarks;
+    std::vector< realCoord > newLandmarks = landmarks;
 
     QDomNode n = docElem.firstChild();
     while(!n.isNull()) {
@@ -411,7 +411,7 @@ void WingInfo::XmlReconfiguration(QDomDocument XmlDoc)
             if( tag == "add"){
                 QString nString = e.attribute("n");
                 int n = nString.toInt();// array starts from 0 and numbering from 1
-                Coord empty(-1, -1);
+                realCoord empty(-1, -1);
                 for(int i = 0; i < n; ++i)
                     newLandmarks.push_back(empty);
             }
@@ -444,7 +444,7 @@ void WingInfo::XmlReconfiguration1(QDomDocument XmlDoc)
                  << "of the XML file!";
     }
 
-    std::vector< Coord > oldLandmarks = landmarks;
+    std::vector< realCoord > oldLandmarks = landmarks;
     landmarks.clear();
     int count = 0;
     int oldSize = oldLandmarks.size() - 1;
@@ -483,7 +483,7 @@ QString WingInfo::toTps() const
 	str+=str_num;
     int imgHeight = image->height();
     for(unsigned i=0; i < landmarks.size(); i++){
-        Coord pixel = landmarks[i];
+        realCoord pixel = landmarks[i];
         QString s = QString("%1 %2\n").arg(pixel.dx()).arg(imgHeight - pixel.dy());
 //        s.asprintf("%d %d\n", pixel.dx(), imgHeight - pixel.dy());
 		str+=s;
@@ -550,7 +550,7 @@ QString WingInfo::toCsvRow() const
     int imgHeight = image->height();
     str = str + "\"" + fileName + "\"";
     for(unsigned i=0; i < landmarks.size(); i++){
-        Coord pixel = landmarks[i];
+        realCoord pixel = landmarks[i];
         QString s = QString(";\"%1\";\"%2\"").arg(pixel.dx()).arg(imgHeight - pixel.dy());
 //        s.asprintf(";\"%3d\";\"%3d\"", pixel.dx(), imgHeight - pixel.dy());
         str+=s;
@@ -565,7 +565,7 @@ QString WingInfo::toTxtRow() const
     int imgHeight = image->height();
     str = str + fileName;
     for(unsigned i=0; i < landmarks.size(); i++){
-        Coord pixel = landmarks[i];
+        realCoord pixel = landmarks[i];
         QString s = QString("\t%1\t%2").arg(pixel.dx()).arg(imgHeight - pixel.dy());
 //        s.asprintf("\t%3d\t%3d", pixel.dx(), imgHeight - pixel.dy());
         str+=s;
@@ -574,22 +574,9 @@ QString WingInfo::toTxtRow() const
     return str;
 }
 
-void WingInfo::setLandmarks(std::vector< Coord > & newJ)
+void WingInfo::setLandmarks(const std::vector< realCoord > & newJ)
 {
-    landmarks.clear();
-    landmarks.reserve(newJ.size());
-    for(unsigned i = 0; i < newJ.size(); ++i)
-        landmarks.push_back(newJ[i]);
-}
-
-void WingInfo::setLandmarks( const std::vector< realCoord > & newJ)
-{
-    landmarks.clear();
-    landmarks.reserve(newJ.size());
-    for(unsigned i = 0; i < newJ.size(); ++i) {
-        Coord pxl(newJ[i].dx(), newJ[i].dy());
-        landmarks.push_back(pxl);
-    }
+    landmarks = newJ;
 }
 
 //currently without path
@@ -615,11 +602,11 @@ QString WingInfo::getOutline() const
 }
 
 //Convert list of points to text string for image text.
-QString WingInfo::points2txt(std::vector< Coord > inPoints) const
+QString WingInfo::points2txt(const std::vector< realCoord > &inPoints) const
 {
     QString str;
     for(unsigned i = 0; i < inPoints.size(); ++i){
-        Coord pxl = inPoints[i];
+        realCoord pxl = inPoints[i];
         QString s = QString("%1 %2 ").arg(pxl.dx()).arg(pxl.dy());
 //        s.asprintf("%3d %3d ", pxl.dx(), pxl.dy());
         str+=s;
@@ -639,20 +626,20 @@ QString WingInfo::intVec2txt(std::vector< int > inPoints) const
     return str;
 }
 
-std::vector< Coord > WingInfo::txt2points(QString & inTxt) const
+std::vector< realCoord > WingInfo::txt2points(QString & inTxt) const
 {
-    std::vector< Coord > outPoints;
+    std::vector< realCoord > outPoints;
     QStringList inList = inTxt.split(QRegularExpression("\\s+"), Qt::SkipEmptyParts); // separated by whithe spaces
     int i = 0;
     while(i < inList.size())
     {
-        int x = inList[i].toInt();
+        double x = inList[i].toDouble();
         ++i;
         if( i == inList.size())
             break;
-        int y = inList[i].toInt();
+        double y = inList[i].toDouble();
         ++i;
-        Coord pxl(x, y);
+        realCoord pxl(x, y);
         outPoints.push_back(pxl);
     }
     return outPoints;
@@ -670,7 +657,7 @@ std::vector< int > WingInfo::txt2intVec(QString & inTxt) const
     return outPoints;
 }
 
-std::vector< Coord > WingInfo::getLandmarks() const
+std::vector< realCoord > WingInfo::getLandmarks() const
 {
     return landmarks;
 }
@@ -690,16 +677,16 @@ double WingInfo::getScaleReference() const
     return scaleRef;
 }
 
-std::vector< Coord > WingInfo::getScaleBar() const
+std::vector< realCoord > WingInfo::getScaleBar() const
 {
     return scaleBar;
 }
 
-void WingInfo::setScaleBar(std::vector< Coord > inVector, double inValue)
+void WingInfo::setScaleBar(const std::vector< realCoord > &inVector, double inValue)
 {
     scaleBar = inVector;
     scaleRef = inValue;
-    double distance = coordDistance(scaleBar[0], scaleBar[1]);
+    double distance = scaleBar[0].distanceTo(scaleBar[1]);
     resolution = distance/scaleRef;
 }
 

@@ -56,12 +56,12 @@ void dwData::fromDwPng(QString &fileName)
 
     WingInfo info;
     info.fromImg(img);
-    std::vector< Coord > landmarks = info.getLandmarks();
+    std::vector< realCoord > landmarks = info.getLandmarks();
     if(landmarks.size() == 0) return;
 
     for (unsigned i = 0; i < landmarks.size(); ++i)
     {
-        Coord point = landmarks[i];
+        realCoord point = landmarks[i];
         data.push_back(point.dx());
         data.push_back(point.dy());
     }

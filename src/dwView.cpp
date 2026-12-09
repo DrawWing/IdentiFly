@@ -80,14 +80,14 @@ void View::clearOverlay()
 }
 
 // add lansmarks on the scene.
-void View::setMarkers(const std::vector< Coord > & landmarks)
+void View::setMarkers(const std::vector< realCoord > & landmarks)
 {
     clearMarkers();
     for(unsigned i  = 0; i < landmarks.size(); ++i)
     {
         QGraphicsObject * item = new Marker(i);
         itemsPtr.push_back(item);
-        Coord pxl = landmarks[i];
+        realCoord pxl = landmarks[i];
         item->setPos(QPointF(pxl.dx(), pxl.dy()));
         if(theMode == AddMode)
             item->setFlags(QGraphicsItem::ItemIgnoresTransformations);
@@ -132,7 +132,7 @@ void View::setDifferences(const dwRCoordList & inReference)
     dwRCoordList reference = inReference; //keep it constant
     clearDifferences();
 
-    std::vector< Coord > conVec = landmarks();
+    std::vector< realCoord > conVec = landmarks();
     if(conVec.size() != reference.size())
         return;
     dwRCoordList configuration(conVec);
@@ -217,7 +217,7 @@ void View::deleteSelected()
         selected.pop_back();
     }
     //in order to renumber landmarks all are removed and remarked
-    std::vector< Coord > newList = landmarks();
+    std::vector< realCoord > newList = landmarks();
     clearMarkers();
     setMarkers(newList);
     emit markersChanged();
@@ -232,14 +232,14 @@ void View::addMarker(QPointF pos)
     emit markersChanged();
 }
 
-std::vector< Coord > View::landmarks() const
+std::vector< realCoord > View::landmarks() const
 {
-    std::vector< Coord > outList;
+    std::vector< realCoord > outList;
     for(unsigned i  = 0; i < itemsPtr.size(); ++i)
     {
         QGraphicsItem * item = itemsPtr[i];
         QPointF qPxl = item->pos();
-        Coord pxl(qPxl.rx(), qPxl.ry());
+        realCoord pxl(qPxl.rx(), qPxl.ry());
         outList.push_back(pxl);
     }
     return outList;
@@ -265,22 +265,22 @@ void View::setScaleBar()
     QLineF line(scaleStart, scaleEnd);
     QPen pen(Qt::red, 1, Qt::SolidLine, Qt::FlatCap, Qt::MiterJoin);
     scaleBarItem = scene->addLine(line, pen);
-    Coord endCoord(scaleEnd.x(), scaleEnd.y());
-    Coord startCoord(scaleStart.x(), scaleStart.y());
+    realCoord endCoord(scaleEnd.x(), scaleEnd.y());
+    realCoord startCoord(scaleStart.x(), scaleStart.y());
     scaleBar.push_back(startCoord);
     scaleBar.push_back(endCoord);
 }
 
-void View::setScaleBar(std::vector< Coord > inVec)
+void View::setScaleBar(const std::vector< realCoord > &inVec)
 {
     if(inVec.size()!=2)
         return;
     scaleBar = inVec;
     // start scale point
-    Coord startCoord = inVec[0];
+    realCoord startCoord = inVec[0];
     QPointF scaleStart(startCoord.dx(), startCoord.dy());
     // end scale point
-    Coord endCoord = inVec[1];
+    realCoord endCoord = inVec[1];
     QPointF scaleEnd(endCoord.dx(), endCoord.dy());
     // add line
     QLineF line(scaleStart, scaleEnd);
@@ -288,7 +288,7 @@ void View::setScaleBar(std::vector< Coord > inVec)
     scaleBarItem = scene->addLine(line, pen);
 }
 
-std::vector< Coord > View::getScaleBar() const
+std::vector< realCoord > View::getScaleBar() const
 {
     return scaleBar;
 }

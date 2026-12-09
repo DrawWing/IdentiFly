@@ -31,16 +31,13 @@ public:
     dwRCoordList(void);
     dwRCoordList(const QString & resources);
     dwRCoordList(QTextStream & in);
-    dwRCoordList(const std::vector< Coord > & coords);
     dwRCoordList(const std::vector< realCoord > &);
     void fromRealPxls(const std::vector< realCoord > & pixels);
-    void fromPxls(const std::vector< Coord > & inList);
     void fromCsv(const QString &inStr, const QChar sep);
     void push_back(const realCoord & pxl);
     void pop_back();
     void clear();
     std::vector< realCoord > list() const;
-    std::vector< Coord > coordList() const;
     realCoord at(unsigned i) const;
     double superimpose(const dwRCoordList & reference); // fully superimpose the list over reference
     double superimposePart(const dwRCoordList & reference); // partially superimpose the list over reference
@@ -64,7 +61,6 @@ public:
     // double rotationAngleRaw(const dwRCoordList & reference) const; //find angle between unscaled and untranslated configuratins
     double meanDistance(void) const; //mean distance from centroid to points
     bool setValidSize(const int);
-    void setList(const std::vector< Coord > & inList);
     void setId(const QString & newId);
     QString getId(void) const;
     void setCoord(unsigned coordNo, realCoord inCoord);
@@ -80,7 +76,7 @@ public:
     QString toSVG(const QString & fileName, dwImage & image) const;
     void toImg() const;
     friend double traceABt(const dwRCoordList & a, const dwRCoordList & b);
-    std::vector< Coord > find_outliers_list(std::vector< Coord > mean) ;
+    std::vector< realCoord > find_outliers_list(const std::vector< realCoord > &mean);
     void superimposeBC(dwRCoordList & reference);
     double distanceTo(const dwRCoordList & reference);
     double differenceVarLgh(const dwRCoordList &);

@@ -778,7 +778,7 @@ bool MainWindow::openDwPng(const QString & fileName)
     info.fromImg(inImg);
     info.setFileName(fn);
     view->setMarkers(info.getLandmarks());
-    std::vector< Coord > scaleBar = info.getScaleBar();
+    std::vector< realCoord > scaleBar = info.getScaleBar();
     view->setScaleBar(scaleBar);
 
     QString outlineString = info.getOutline();
@@ -902,7 +902,7 @@ void MainWindow::openImgActions()
 bool MainWindow::saveDwPng(QString & fileName)
 {
     QApplication::setOverrideCursor( QCursor(Qt::WaitCursor) );
-    std::vector < Coord > junc = view->landmarks();
+    std::vector< realCoord > junc = view->landmarks();
     info.setLandmarks(junc);
     const QString completeSuffix = QFileInfo(fileName).completeSuffix();
     const char *format = dwImageFormat(completeSuffix);
@@ -1286,7 +1286,7 @@ bool MainWindow::saveAsTps(QString & fileName)
     QTextStream out(&file);
     QApplication::setOverrideCursor(Qt::WaitCursor);
 
-    std::vector< Coord > junc = view->landmarks();
+    std::vector< realCoord > junc = view->landmarks();
     info.setLandmarks(junc);
     QString data = info.toTps();
     out << data;
@@ -1301,7 +1301,7 @@ void MainWindow::exportData()
     if(isNoLandmarks())
         return;
 
-    std::vector< Coord > junc = view->landmarks();
+    std::vector< realCoord > junc = view->landmarks();
     if(junc.size() == 0)
         return;
 
@@ -1437,7 +1437,7 @@ void MainWindow::flipHor(){
     screenImg = screenImg.mirrored(true, false); //horizontaly
     dwRCoordList points = view->landmarks();
     points.flipHor(screenImg.width());
-    view->setMarkers(points.coordList());
+    view->setMarkers(points.list());
     view->setImg(screenImg);
     saveOn();
 }
@@ -1470,20 +1470,20 @@ void MainWindow::flipHorDir()
         WingInfo localInfo;
         localInfo.fromImg(img);
 
-        std::vector< Coord > landmarks = localInfo.getLandmarks();
+        std::vector< realCoord > landmarks = localInfo.getLandmarks();
         if(landmarks.size() > 0) {
             dwRCoordList points(landmarks);
             points.flipHor(img.width());
-            landmarks = points.coordList();
+            landmarks = points.list();
             localInfo.setLandmarks(landmarks);
         }
 
         if(localInfo.hasScaleBar()) {
-            std::vector< Coord > scaleBar = localInfo.getScaleBar();
+            std::vector< realCoord > scaleBar = localInfo.getScaleBar();
             if(scaleBar.size() > 0) {
                 dwRCoordList scaleBarPoints(scaleBar);
                 scaleBarPoints.flipHor(img.width());
-                scaleBar = scaleBarPoints.coordList();
+                scaleBar = scaleBarPoints.list();
                 localInfo.setScaleBar(scaleBar, localInfo.getScaleReference());
             }
         }
@@ -1504,7 +1504,7 @@ void MainWindow::flipVer(){
     screenImg = screenImg.mirrored(); //vertically
     dwRCoordList points = view->landmarks();
     points.flip(screenImg.height());
-    view->setMarkers(points.coordList());
+    view->setMarkers(points.list());
     view->setImg(screenImg);
     saveOn();
 }
@@ -1537,20 +1537,20 @@ void MainWindow::flipVerDir()
         WingInfo localInfo;
         localInfo.fromImg(img);
 
-        std::vector< Coord > landmarks = localInfo.getLandmarks();
+        std::vector< realCoord > landmarks = localInfo.getLandmarks();
         if(landmarks.size() > 0) {
             dwRCoordList points(landmarks);
             points.flip(img.height());
-            landmarks = points.coordList();
+            landmarks = points.list();
             localInfo.setLandmarks(landmarks);
         }
 
         if(localInfo.hasScaleBar()) {
-            std::vector< Coord > scaleBar = localInfo.getScaleBar();
+            std::vector< realCoord > scaleBar = localInfo.getScaleBar();
             if(scaleBar.size() > 0) {
                 dwRCoordList scaleBarPoints(scaleBar);
                 scaleBarPoints.flip(img.height());
-                scaleBar = scaleBarPoints.coordList();
+                scaleBar = scaleBarPoints.list();
                 localInfo.setScaleBar(scaleBar, localInfo.getScaleReference());
             }
         }
@@ -1570,7 +1570,7 @@ void MainWindow::rotate(){
 
     dwRCoordList points = view->landmarks();
     points.rotate90(screenImg.height()); //points moved before image because hieght changes
-    view->setMarkers(points.coordList());
+    view->setMarkers(points.list());
 
     screenImg = screenImg.getRotated();  // 90 degree clockwise
     view->setImg(screenImg);
@@ -1622,8 +1622,8 @@ void MainWindow::crop()
     view->setImg(screenImg);
 
     dwRCoordList points = view->landmarks();
-    points.translate(topLeft);
-    view->setMarkers(points.coordList());
+    points.translate(realCoord(topLeft));
+    view->setMarkers(points.list());
 
     saveOn();
 }
@@ -1865,7 +1865,7 @@ void MainWindow::dataLmak()
     if(isNoLandmarks())
         return;
 
-    std::vector< Coord > landmarks = view->landmarks();
+    std::vector< realCoord > landmarks = view->landmarks();
     info.setLandmarks(landmarks);
     QString data = info.toTxt();
     TxtWindow * dataWindow = new TxtWindow;
@@ -1879,7 +1879,7 @@ void MainWindow::dataCs()
     if(isNoLandmarks())
         return;
 
-    std::vector< Coord > landmarks = view->landmarks();
+    std::vector< realCoord > landmarks = view->landmarks();
 
     dwRCoordList realLandmarks(landmarks);
     double CS = realLandmarks.centroidSize();
@@ -1909,7 +1909,7 @@ void MainWindow::dataCs()
 
 void MainWindow::dataDist()
 {
-    std::vector< Coord > points = view->landmarks();
+    std::vector< realCoord > points = view->landmarks();
     if(points.size() < 2){
         return;
     }
@@ -1933,9 +1933,9 @@ void MainWindow::dataDist()
     double sum = 0.0;
     for(unsigned i = 1; i < points.size(); ++i)
     {
-        Coord prevPnt = points[i-1];
-        Coord currPnt = points[i];
-        double dist = coordDistance(prevPnt, currPnt);
+        realCoord prevPnt = points[i-1];
+        realCoord currPnt = points[i];
+        double dist = prevPnt.distanceTo(currPnt);
         if(dpm > 0.0)
             dist/=dpm;
         QString s = tr("%1-%2\t%3\n").arg(i).arg(i+1).arg(dist);
@@ -1970,7 +1970,7 @@ void MainWindow::lmarkReset()
 
     WingInfo protoInfo;
     protoInfo.fromImg(prototypeImg);
-    std::vector< Coord > protoLmark = protoInfo.getLandmarks();
+    std::vector< realCoord > protoLmark = protoInfo.getLandmarks();
     info.setLandmarks(protoLmark);
     view->setMarkers(protoLmark);
     setWindowModified(true);
@@ -1990,7 +1990,7 @@ void MainWindow::lmarkResetDir()
         return;
     WingInfo prototypeInfo;
     prototypeInfo.fromImg(prototypeImg);
-    std::vector< Coord > prototypeLandmarks = prototypeInfo.getLandmarks();
+    std::vector< realCoord > prototypeLandmarks = prototypeInfo.getLandmarks();
 
     filePath = inDir.absolutePath();
     QFileInfoList localFileInfoList = inDir.entryInfoList(QStringList("*.png"), QDir::Files, QDir::Name );
@@ -2020,7 +2020,7 @@ void MainWindow::lmarkFit()
     if(isNoImage())
         return;
 
-    std::vector< Coord > landmarks = view->landmarks();
+    std::vector< realCoord > landmarks = view->landmarks();
     if( landmarks.size() == 0 )
     {
         QMessageBox::warning(this, tr("Warning"), tr("No data available"));
@@ -2034,7 +2034,7 @@ void MainWindow::lmarkFit()
 
     WingInfo masterInfo;
     masterInfo.fromImg(prototypeImg);
-    std::vector< Coord > masterPoints = masterInfo.getLandmarks();
+    std::vector< realCoord > masterPoints = masterInfo.getLandmarks();
 
     dwRCoordList validList;
     dwRCoordList shortMasterList;
@@ -2042,7 +2042,7 @@ void MainWindow::lmarkFit()
     unsigned fittedCount = 0;
     for(unsigned i = 0; i < landmarks.size(); ++i)
     {
-        Coord point = landmarks[i];
+        realCoord point = landmarks[i];
         if( screenImg.valid(point.dx(), point.dy()))
         {
             validList.push_back(landmarks[i]);
@@ -2087,7 +2087,7 @@ void MainWindow::lmarkFit()
     outList.add(validCentroid);
 
     // replace the original valid points
-    std::vector< Coord > fittedLandmarks = outList.coordList();
+    std::vector< realCoord > fittedLandmarks = outList.list();
     for(unsigned i = 0; i < landmarks.size(); ++i)
         if( isValid[i])
             fittedLandmarks[i] = landmarks[i];
@@ -2142,13 +2142,13 @@ void MainWindow::lmarkFitDir()
 
         WingInfo info;
         info.fromImg(img);
-        std::vector< Coord > landmarks = info.getLandmarks();
+        std::vector< realCoord > landmarks = info.getLandmarks();
         if(landmarks.size() == 0)
             continue;
 
         //        Adjust adj(img, prototypeImg);
         dwAdjust adj(img, prototypeImg);
-        std::vector< Coord > fittedLandmarks = adj.adjusted();
+        std::vector< realCoord > fittedLandmarks = adj.adjusted();
 
         info.setLandmarks(fittedLandmarks);
         info.toImg(img);
@@ -2685,15 +2685,15 @@ void MainWindow::semiLand1()
     if(isNoLandmarks())
         return;
 
-    std::vector < Coord > landmarks = view->landmarks();
-    Coord lastPoint = landmarks.front();
+    std::vector< realCoord > landmarks = view->landmarks();
+    realCoord lastPoint = landmarks.front();
 
     bool ok;
     unsigned char semiLndSize = QInputDialog::getInt(this, "", tr("Number of semilandmarks"),
                                                      50, 0, 99, 1, &ok);
     if(!ok) return;
 
-    std::vector<Coord> semilandmarks = outline.semilandmarks(semiLndSize, lastPoint);
+    std::vector<realCoord> semilandmarks = outline.semilandmarks(semiLndSize, lastPoint);
     view->setMarkers(semilandmarks);
 }
 
@@ -2737,11 +2737,11 @@ void MainWindow::semiLand1Dir()
         pxlList outline;
         outline.fromTxt(outlineString);
 
-        std::vector < Coord > landmarks = theInfo.getLandmarks();
+        std::vector< realCoord > landmarks = theInfo.getLandmarks();
         if(landmarks.size() < 1)
             continue; // report error
-        Coord lastPoint = landmarks[0];
-        std::vector<Coord> semilandmarks = outline.semilandmarks(semiLndSize, lastPoint);
+        realCoord lastPoint = landmarks[0];
+        std::vector<realCoord> semilandmarks = outline.semilandmarks(semiLndSize, lastPoint);
         theInfo.setLandmarks(semilandmarks);
         theInfo.toImg(theImg);
         theImg.save(fileName, dwImageFormat(localFileInfo.completeSuffix()));
@@ -2766,16 +2766,16 @@ void MainWindow::semiLand2()
     if(hasTooFewLandmarks(2))
         return;
 
-    std::vector < Coord > landmarks = view->landmarks();
-    Coord fromPoint = landmarks[0];
-    Coord toPoint = landmarks[1];
+    std::vector< realCoord > landmarks = view->landmarks();
+    realCoord fromPoint = landmarks[0];
+    realCoord toPoint = landmarks[1];
 
     bool ok;
     unsigned char semiLndSize = QInputDialog::getInt(this, "", tr("Number of semilandmarks"),
                                                      50, 0, 99, 1, &ok);
     if(!ok) return;
 
-    std::vector<Coord> semilandmarks = outline.semilandmarks2points(semiLndSize, fromPoint, toPoint);
+    std::vector<realCoord> semilandmarks = outline.semilandmarks2points(semiLndSize, fromPoint, toPoint);
     view->setMarkers(semilandmarks);
 }
 
@@ -2819,12 +2819,12 @@ void MainWindow::semiLand2Dir()
         pxlList outline;
         outline.fromTxt(outlineString);
 
-        std::vector < Coord > landmarks = theInfo.getLandmarks();
+        std::vector< realCoord > landmarks = theInfo.getLandmarks();
         if(landmarks.size() < 2)
             continue; // report error
-        Coord fromPoint = landmarks[0];
-        Coord toPoint = landmarks[1];
-        std::vector<Coord> semilandmarks = outline.semilandmarks2points(semiLndSize, fromPoint, toPoint);
+        realCoord fromPoint = landmarks[0];
+        realCoord toPoint = landmarks[1];
+        std::vector<realCoord> semilandmarks = outline.semilandmarks2points(semiLndSize, fromPoint, toPoint);
         theInfo.setLandmarks(semilandmarks);
         theInfo.toImg(theImg);
         theImg.save(fileName, dwImageFormat(localFileInfo.completeSuffix()));
@@ -2896,7 +2896,7 @@ void MainWindow::semiAlign()
 
         pxlList outline;
         outline.fromTxt(outlineString);
-        std::vector< Coord > otlVec = outline.toVec();
+        std::vector< realCoord > otlVec = outline.toVec();
         if (otlVec.empty()) {
             statusBar()->showMessage(tr("Skipping file with empty outline: %1").arg(fileName), 2000);
             continue;
@@ -2996,7 +2996,7 @@ void MainWindow::setScaleBar()
                              tr("Scale bar exists, please remove it first"));
         return;
     }
-    std::vector < Coord > landmarks = view->landmarks();
+    std::vector< realCoord > landmarks = view->landmarks();
     if(landmarks.size() < 2){
         QMessageBox::warning(this, tr("Warning"),
                              tr("At least two landmarks are required in order to set the scale bar"));
@@ -3013,7 +3013,7 @@ void MainWindow::setScaleBar()
     }
 
     view->setScaleBar();
-    std::vector< Coord > scaleBar = view->getScaleBar();
+    std::vector< realCoord > scaleBar = view->getScaleBar();
     info.setScaleBar(scaleBar, inNumber);
     saveOn();
 }
@@ -3118,18 +3118,16 @@ void MainWindow::scaleInfo()
         outTxt += tr("Scale bar reference length = %1 meters").arg(argStr);
         outTxt += "\n";
 
-        std::vector< Coord > scaleBar = info.getScaleBar();
-        double distance = coordDistance(scaleBar[0], scaleBar[1]);
+        std::vector< realCoord > scaleBar = info.getScaleBar();
+        double distance = scaleBar[0].distanceTo(scaleBar[1]);
         argStr = QString::number(distance,'f', 6);
         outTxt += tr("Scale bar length = %1 pixels").arg(argStr);
         outTxt += "\n";
         outTxt += tr("Scale bar landmarks: ");
-        Coord flipped = scaleBar[0]; //for conversion to cartesian coordinates
-        flipped.flip(inImg.height());
+        realCoord flipped(scaleBar[0].dx(), inImg.height() - scaleBar[0].dy());
         outTxt += flipped.toTxt();
         outTxt += " - ";
-        flipped = scaleBar[1];
-        flipped.flip(inImg.height());
+        flipped = realCoord(scaleBar[1].dx(), inImg.height() - scaleBar[1].dy());
         outTxt += flipped.toTxt();
     }
     else
@@ -3596,7 +3594,7 @@ void MainWindow::resetTxtDir()
 
         // in order to completly clear image text you need to create new image
         QImage outImg =img.dwCopy();
-        std::vector < Coord > inLandmarks = inInfo.getLandmarks();
+        std::vector< realCoord > inLandmarks = inInfo.getLandmarks();
         inInfo.toImg(outImg);
 
         QString outFileName = outDir.path()+"/"+ localFileInfo.fileName();
@@ -3691,7 +3689,7 @@ void MainWindow::test()
     if(isNoImage())
         return;
 
-    std::vector< Coord > landmarks = view->landmarks();
+    std::vector< realCoord > landmarks = view->landmarks();
     if( landmarks.size() == 0 ){
         QMessageBox::warning(this, tr("Warning"), tr("No data available"));
         return;
@@ -3705,7 +3703,7 @@ void MainWindow::test()
 
     WingInfo prototypeInfo;
     prototypeInfo.fromImg(prototypeImg);
-    std::vector< Coord > prototypeList = prototypeInfo.getLandmarks();
+    std::vector< realCoord > prototypeList = prototypeInfo.getLandmarks();
 
     bool ok;
     int landmarkMax = prototypeList.size();
@@ -3720,7 +3718,7 @@ void MainWindow::test()
     info.toImg(screenImg);
 
     dwAdjust adj(screenImg, prototypeImg);
-    Coord adjusted = adj.adjustedOne(theOne);
+    realCoord adjusted = adj.adjustedOne(theOne);
     landmarks[theOne] = adjusted;
 
 

@@ -19,6 +19,7 @@
 #define PXLLIST_H
 
 #include "coord.h"
+#include "realcoord.h"
 #include "nodepxl.h"
 #include <fstream> 
 #include <list>
@@ -35,7 +36,7 @@ public:
 	void fromList(std::list<Coord> *);
 	void fromFile(std::ifstream  & inFile);
     QString toTxtChain() const;
-    std::vector<Coord> toVec() const;
+    std::vector<realCoord> toVec() const;
     void fromTxt(QString inString);
 
 	pxlList copy() const;
@@ -78,8 +79,8 @@ public:
     nodePxl *front_pxl; //bez sensu powtorzenie front????????
     nodePxl *back_pxl;
 	bool isSane() const;
-    std::vector<Coord> semilandmarks(unsigned length, Coord toPxl);
-    std::vector<Coord> semilandmarks2points(unsigned length, Coord fromPxl, Coord toPxl);
+    std::vector<realCoord> semilandmarks(unsigned length, realCoord toPxl);
+    std::vector<realCoord> semilandmarks2points(unsigned length, realCoord fromPxl, realCoord toPxl);
     int distance(nodePxl* fromNode, nodePxl* toNode) const;
 private:
 	double lgh;

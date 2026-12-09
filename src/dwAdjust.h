@@ -21,7 +21,7 @@
 #ifndef DWADJUST_H
 #define DWADJUST_H
 
-#include "coord.h"
+#include "realcoord.h"
 #include "dwImg.h"
 
 #include <vector>
@@ -31,9 +31,9 @@ class dwAdjust
 public:
     dwAdjust(dwImage & inImg, const dwImage & master);
     // dwAdjust(dwImage & inImg, const dwImage & master, int inRadius = 60);
-    std::vector< Coord > adjusted();
-    Coord adjustedOne(unsigned int nr);
-    Coord adjustedFastOne(unsigned int nr);
+    std::vector< realCoord > adjusted();
+    realCoord adjustedOne(unsigned int nr);
+    realCoord adjustedFastOne(unsigned int nr);
 
 private:
     //    void init(dwImage & inImg, const dwImage & master);
@@ -48,12 +48,8 @@ private:
     dwImage blured;
     dwImage masterCut;
 
-    std::vector< Coord > masterPoints;
-    std::vector< Coord > thePoints;
-//    std::vector< Coord > inPoints;
-    std::vector< Coord > inTransPoints;
-    std::vector< Coord > outPoints;
-
+    std::vector< realCoord > masterPoints;
+    std::vector< realCoord > thePoints;
     double scale; // inSize / masterSize
     double angle; // angle between in and master
     int radius; // radius of circle around points used for adjusting

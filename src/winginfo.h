@@ -49,17 +49,16 @@ public:
     int venationThd; //threshold for extracting venation outline
     int outlineIndex; // first landmark of outline
     double dwVersion;
-    void setLandmarks(std::vector< Coord > &);
-    void setLandmarks(const std::vector<realCoord> &);
+    void setLandmarks(const std::vector< realCoord > &);
     void setFileName(QString &); //full path or only file name?
     void setOutline(QString inOutline);
     unsigned getOutlineThd() const;
     QString getOutline() const;
-    std::vector< Coord > getLandmarks() const;
+    std::vector< realCoord > getLandmarks() const;
     void scale(double factor);
     double getScaleReference() const;
-    std::vector< Coord > getScaleBar() const;
-    void setScaleBar(std::vector< Coord > inVector, double inValue);
+    std::vector< realCoord > getScaleBar() const;
+    void setScaleBar(const std::vector< realCoord > & inVector, double inValue);
     void clearScaleBar();
     bool hasScaleBar() const;
     QString getImageText(dwImage inImg) const;
@@ -67,8 +66,8 @@ public:
     double getResolution() const;
 
 private:
-    std::vector< Coord > landmarks;
-    std::vector< Coord > scaleBar; //two points to define scalebar - optional
+    std::vector< realCoord > landmarks;
+    std::vector< realCoord > scaleBar; //two points to define scalebar - optional
     std::vector< int > sequence; //sequence in which points are fitted - optional
     QString outline; //outline to be saved
     double scaleRef; //reference corresnding to scalebar in meters
@@ -77,9 +76,9 @@ private:
 
     QString fileName; //currently without path
     const QImage * image;
-    QString points2txt(std::vector< Coord > inPoints) const;
+    QString points2txt(const std::vector< realCoord > &inPoints) const;
     QString intVec2txt(std::vector< int > inPoints) const;
-    std::vector< Coord > txt2points(QString & inTxt) const;
+    std::vector< realCoord > txt2points(QString & inTxt) const;
     std::vector< int > txt2intVec(QString & inTxt) const;
     double distance1(int indexA, int indexB) const; // landmarks indexes start from 1
     double degAngle1(int indexA, int indexB, int indexC) const; // landmarks indexes start from 1

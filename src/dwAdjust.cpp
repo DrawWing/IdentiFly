@@ -63,9 +63,9 @@ dwAdjust::dwAdjust(dwImage & inImg, const dwImage & master)
 
 // in order to use inPolint there is need of rescaling
 //std::vector< Coord >  dwAdjust::fitLandmarks( std::vector< Coord > & inPoints)
-std::vector< Coord >  dwAdjust::adjusted()
+std::vector< realCoord > dwAdjust::adjusted()
 {
-    std::vector< Coord > fittedPoints = thePoints;
+    std::vector< realCoord > fittedPoints = thePoints;
     for(unsigned i = 0; i < masterPoints.size(); ++i)
     {
         //        realCoord corner(masterPoints[i]);
@@ -84,7 +84,7 @@ std::vector< Coord >  dwAdjust::adjusted()
     return fittedPoints;
 }
 
-Coord dwAdjust::adjustedOne(unsigned nr)
+realCoord dwAdjust::adjustedOne(unsigned nr)
 {
     realCoord corner(masterPoints[nr]);
     corner *= scale;
@@ -95,12 +95,12 @@ Coord dwAdjust::adjustedOne(unsigned nr)
     masterCut.save("D:/wings/_test/debug/masterCut.png");
 #endif
 
-    Coord point = thePoints[nr];
+    Coord point(thePoints[nr].dx(), thePoints[nr].dy());
     Coord better = analysePnt(point, 20); // difference with adjustedFastOne
-    return better;
+    return realCoord(better);
 }
 
-Coord dwAdjust::adjustedFastOne(unsigned nr)
+realCoord dwAdjust::adjustedFastOne(unsigned nr)
 {
     realCoord corner(masterPoints[nr]);
     corner *= scale;
@@ -111,9 +111,9 @@ Coord dwAdjust::adjustedFastOne(unsigned nr)
     masterCut.save("D:/wings/_test/debug/masterCut.png");
 #endif
 
-    Coord point = thePoints[nr];
+    Coord point(thePoints[nr].dx(), thePoints[nr].dy());
     Coord better = analysePntStep(point); // difference with adjustedOne
-    return better;
+    return realCoord(better);
 }
 
 // finds points with minimum difference

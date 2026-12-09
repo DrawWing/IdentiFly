@@ -136,15 +136,15 @@ QString pxlList::toTxtChain() const
     return outString;
 }
 
-std::vector<Coord> pxlList::toVec() const
+std::vector<realCoord> pxlList::toVec() const
 {
-    std::vector<Coord> outVec;
+    std::vector<realCoord> outVec;
 
     nodePxl* currNode = front;
     nodePxl* nextNode = currNode->next;
 
     do{
-        outVec.push_back(currNode->pxl);
+        outVec.push_back(realCoord(currNode->pxl));
 
         currNode=currNode->next;
         nextNode=nextNode->next;
@@ -682,13 +682,13 @@ nodePxl* pxlList::findClose(Coord toPxl)
 }
 
 //find semilendmarks around the whole outline
-std::vector<Coord> pxlList::semilandmarks(unsigned length, Coord toPxl)
+std::vector<realCoord> pxlList::semilandmarks(unsigned length, realCoord toPxl)
 {
-    std::vector<Coord> outVector;
+    std::vector<realCoord> outVector;
     if(size < length)
         return outVector;
-    nodePxl* first = findClose(toPxl);
-    Coord pxl = first->pxl;
+    nodePxl* first = findClose(Coord(toPxl.dx(), toPxl.dy()));
+    realCoord pxl(first->pxl);
     outVector.push_back(pxl);
     int prevDist = 0;
 
@@ -703,7 +703,7 @@ std::vector<Coord> pxlList::semilandmarks(unsigned length, Coord toPxl)
         {
             p = p->next;
         }
-        pxl = p->pxl;
+        pxl = realCoord(p->pxl);
         outVector.push_back(pxl);
         prevDist+=theInterval;
     }
@@ -711,16 +711,16 @@ std::vector<Coord> pxlList::semilandmarks(unsigned length, Coord toPxl)
 }
 
 //find semilendmarks between two points
-std::vector<Coord> pxlList::semilandmarks2points(unsigned length, Coord fromPxl, Coord toPxl)
+std::vector<realCoord> pxlList::semilandmarks2points(unsigned length, realCoord fromPxl, realCoord toPxl)
 {
-    std::vector<Coord> outVector;
+    std::vector<realCoord> outVector;
 
-    nodePxl* node1 = findClose(fromPxl);
-    Coord pxl = node1->pxl;
+    nodePxl* node1 = findClose(Coord(fromPxl.dx(), fromPxl.dy()));
+    realCoord pxl(node1->pxl);
     outVector.push_back(pxl);
     int prevDist = 0;
 
-    nodePxl* node2 = findClose(toPxl);
+    nodePxl* node2 = findClose(Coord(toPxl.dx(), toPxl.dy()));
 
     nodePxl* p = node1;
 
@@ -737,7 +737,7 @@ std::vector<Coord> pxlList::semilandmarks2points(unsigned length, Coord fromPxl,
         {
             p = p->next;
         }
-        pxl = p->pxl;
+        pxl = realCoord(p->pxl);
         outVector.push_back(pxl);
         prevDist+=theInterval;
     }

@@ -85,27 +85,6 @@ dwRCoordList::dwRCoordList(QTextStream & in)
     validSize = theList.size();
 }
 
-dwRCoordList::dwRCoordList(const std::vector< Coord > & coords)
-{
-    id = "";
-    for(unsigned i = 0; i < coords.size(); ++i){ // point 19 cannot be used for calculations
-        realCoord pxl(coords[i].dx(), coords[i].dy());
-        theList.push_back(pxl);
-    }
-    validSize = theList.size();
-}
-
-void dwRCoordList::setList(const std::vector< Coord > & inList)
-{
-    theList.clear();
-    for(unsigned i = 0; i < inList.size(); ++i){
-        Coord thePnt = inList[i];
-        realCoord pxl(thePnt);
-        theList.push_back(pxl);
-    }
-    validSize = theList.size();
-}
-
 dwRCoordList::dwRCoordList(const std::vector< realCoord > & coords)
 {
     id = "";
@@ -121,18 +100,6 @@ void dwRCoordList::fromRealPxls(const std::vector< realCoord > & pixels)
     id = "";
     for(unsigned i = 0; i < pixels.size(); ++i){
         theList.push_back(pixels[i]);
-    }
-    validSize = theList.size();
-}
-
-void dwRCoordList::fromPxls(const std::vector< Coord > & inList)
-{
-    theList.clear();
-    id = "";
-    for(unsigned i = 0; i < inList.size(); ++i){
-        Coord pxl = inList[i];
-        realCoord realPxl(pxl);
-        theList.push_back(realPxl);
     }
     validSize = theList.size();
 }
@@ -188,16 +155,6 @@ void dwRCoordList::clear()
 std::vector< realCoord > dwRCoordList::list(void) const
 {
     return theList;
-}
-
-std::vector< Coord > dwRCoordList::coordList(void) const
-{
-    std::vector< Coord > outList;
-    for(unsigned i = 0; i < theList.size(); ++i){
-        Coord coordPxl(theList[i].dx(), theList[i].dy());
-        outList.push_back(coordPxl);
-    }
-    return outList;
 }
 
 realCoord dwRCoordList::at(unsigned i) const
@@ -652,7 +609,7 @@ double traceABt(const dwRCoordList & a, const dwRCoordList & b)
 }
 
 //takes configuration of pixels and finds outliers
-std::vector< Coord > dwRCoordList::find_outliers_list(std::vector< Coord > mean) {
+std::vector< realCoord > dwRCoordList::find_outliers_list(const std::vector< realCoord > &mean) {
     const double thd[]={
         0.013, //0
         0.0125, //1
@@ -674,7 +631,7 @@ std::vector< Coord > dwRCoordList::find_outliers_list(std::vector< Coord > mean)
         0.013, //17
         0.013, //18
     };
-    std::vector< Coord > outList;
+    std::vector< realCoord > outList;
     if(theList.size() != 19 || mean.size() != 19)
         return outList;
 

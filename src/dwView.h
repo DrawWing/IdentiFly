@@ -34,16 +34,16 @@ public:
     QPixmap getPixmap();
     void setOverlay(const QImage &);
     void clearOverlay();
-    void setMarkers(const std::vector< Coord > &);
+    void setMarkers(const std::vector< realCoord > &);
     void clearMarkers();
     void setDifferences(const dwRCoordList & inReference);
     void clearDifferences();
     void setMode(Mode);
     void deleteSelected();
-    std::vector< Coord > landmarks() const; //change to getMarkers
+    std::vector< realCoord > landmarks() const;
     void setScaleBar();
-    void setScaleBar(std::vector< Coord > inVec);
-    std::vector< Coord > getScaleBar() const;
+    void setScaleBar(const std::vector< realCoord > & inVec);
+    std::vector< realCoord > getScaleBar() const;
     void clearScaleBar();
     void clear();
 
@@ -71,7 +71,7 @@ private:
     std::vector< QGraphicsItem * > itemsPtr; //duplicates scene->items; may be unnecessary
     std::vector< QGraphicsLineItem * > lineItems;
     QGraphicsLineItem * scaleBarItem;
-    std::vector< Coord > scaleBar;
+    std::vector< realCoord > scaleBar;
     Mode theMode;
 };
 

@@ -723,7 +723,8 @@ bool dwRclList::update(QString path)
             if(img.isNull()) return false;
             WingInfo localInfo;
             localInfo.fromImg(img);
-            rcl.setList(localInfo.getLandmarks());
+            rcl.fromRealPxls(localInfo.getLandmarks());
+            rclList[i] = rcl;
             return true;
         }
     }
