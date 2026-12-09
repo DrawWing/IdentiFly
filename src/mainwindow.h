@@ -75,7 +75,9 @@ private slots:
     void preferences();
 
     void flipHor();
+    void flipHorDir();
     void flipVer();
+    void flipVerDir();
     void rotate();
     void grayscale();
     void crop();
@@ -199,7 +201,9 @@ private:
     QAction *exitAct;
 
     QAction *flipHorAct;
+    QAction *flipHorDirAct;
     QAction *flipVerAct;
+    QAction *flipVerDirAct;
     QAction *rotateAct;
     QAction *grayscaleAct;
     QAction *cropAct;

@@ -203,25 +203,46 @@ QString dwRclList::readCsv(const QString & resources)
 
     bool hasHeader = false;
     QStringList headerFields = header.split(separator, Qt::SkipEmptyParts);
-    if(!headerFields.isEmpty())
-        hasHeader = headerFields.first().trimmed().remove('"').toLower() == "id";
+    if(headerFields.size() > 1)
+    {
+        QString secondField = headerFields.at(1).trimmed().remove('"');
+        if(separator == ';')
+            secondField.replace(',', '.');
 
-    auto readRow = [&](const QString & line, int lineNo) {
+        bool isNumber;
+        secondField.toDouble(&isNumber);
+        hasHeader = !isNumber;
+    }
+
+    bool readFirstLineAsData = !hasHeader;
+    while (readFirstLineAsData || !in.atEnd())
+    {
+        QString line;
+        int lineNo = lineCount;
+        if(readFirstLineAsData) {
+            line = header;
+            readFirstLineAsData = false;
+        } else {
+            ++lineCount;
+            lineNo = lineCount;
+            line = in.readLine();
+        }
+
         QString ln = line.trimmed();
         if(ln.isEmpty())
-            return;
+            continue;
 
         QStringList fields = ln.split(separator, Qt::SkipEmptyParts);
         if(fields.size() < 3) {
             error += QString("Error reading CSV row in line %1.\n").arg(lineNo);
-            return;
+            continue;
         }
 
         QString rclId = fields.first().trimmed().remove('"');
         fields.removeFirst();
         if(fields.size() % 2 != 0) {
             error += QString("Incomplete coordinate pair in line %1.\n").arg(lineNo);
-            return;
+            continue;
         }
 
         dwRCoordList rcl;
@@ -253,15 +274,6 @@ QString dwRclList::readCsv(const QString & resources)
         } else if(rcl.size() > 0) {
             push_back(rcl);
         }
-    };
-
-    if(!hasHeader)
-        readRow(header, lineCount);
-
-    while (!in.atEnd())
-    {
-        ++lineCount;
-        readRow(in.readLine(), lineCount);
     }
 
     if(rclList.empty())
@@ -342,7 +354,7 @@ void dwRclList::fromImgDir(const QDir & inDir)
 {
     rclList.clear();
     id = inDir.dirName();
-    QStringList extList = (QStringList() << "*.dw.png");
+    QStringList extList = (QStringList() << "*.dw.png" << "*.dw.jpg" << "*.dw.jpeg");
     QFileInfoList hivList = inDir.entryInfoList(extList, QDir::Files, QDir::Name );
     for (int j = 0; j < hivList.size(); ++j) {
         QFileInfo localFileInfo = hivList.at(j);

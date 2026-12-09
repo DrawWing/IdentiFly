@@ -37,6 +37,36 @@
 #include "dwFileRename.h"
 #include "dwSLAO.h"
 
+namespace {
+QStringList dwImageNameFilters()
+{
+    return QStringList() << "*.dw.png" << "*.dw.jpg" << "*.dw.jpeg";
+}
+
+bool isDwImageSuffix(const QString &completeSuffix)
+{
+    return completeSuffix.compare("dw.png", Qt::CaseInsensitive) == 0 ||
+           completeSuffix.compare("dw.jpg", Qt::CaseInsensitive) == 0 ||
+           completeSuffix.compare("dw.jpeg", Qt::CaseInsensitive) == 0;
+}
+
+const char *dwImageFormat(const QString &completeSuffix)
+{
+    if(completeSuffix.compare("dw.jpg", Qt::CaseInsensitive) == 0 ||
+       completeSuffix.compare("dw.jpeg", Qt::CaseInsensitive) == 0)
+        return "JPG";
+    return "PNG";
+}
+
+QString dwImageExtensionFor(const QString &suffix)
+{
+    if(suffix.compare("jpg", Qt::CaseInsensitive) == 0 ||
+       suffix.compare("jpeg", Qt::CaseInsensitive) == 0)
+        return "dw.jpg";
+    return "dw.png";
+}
+}
+
 MainWindow::MainWindow(QWidget *parent)
     : QMainWindow(parent)
 {
@@ -146,9 +176,15 @@ void MainWindow::createActions()
     flipHorAct->setShortcut(tr("Ctrl+H"));
     connect(flipHorAct, SIGNAL(triggered()), this, SLOT(flipHor()));
 
+    flipHorDirAct = new QAction(tr("Flip horizontally d&irectory"), this);
+    connect(flipHorDirAct, SIGNAL(triggered()), this, SLOT(flipHorDir()));
+
     flipVerAct = new QAction(tr("Flip &vertically"), this);
     flipVerAct->setShortcut(tr("Ctrl+V"));
     connect(flipVerAct, SIGNAL(triggered()), this, SLOT(flipVer()));
+
+    flipVerDirAct = new QAction(tr("Flip vertically dir&ectory"), this);
+    connect(flipVerDirAct, SIGNAL(triggered()), this, SLOT(flipVerDir()));
 
     rotateAct = new QAction(tr("&Rotate"), this);
     connect(rotateAct, SIGNAL(triggered()), this, SLOT(rotate()));
@@ -368,6 +404,8 @@ void MainWindow::createMenus()
     editMenu->addAction(grayscaleAct);
     editMenu->addAction(cropAct);
     editMenu->addSeparator();
+    editMenu->addAction(flipHorDirAct);
+    editMenu->addAction(flipVerDirAct);
     editMenu->addAction(grayscaleDirAct);
     editMenu->addAction(cropDirAct);
     editMenu->addAction(scaleDirAct);
@@ -614,7 +652,7 @@ void MainWindow::openDir()
 
     QDir inDir( inDirName );
     filePath = inDir.absolutePath();
-    fileInfoList = inDir.entryInfoList(QStringList("*dw.png"), QDir::Files, QDir::Name );
+    fileInfoList = inDir.entryInfoList(dwImageNameFilters(), QDir::Files, QDir::Name );
 
     if(fileInfoList.size() == 0)
         return;
@@ -715,6 +753,8 @@ bool MainWindow::okToContinue()
 
 bool MainWindow::openDwPng(const QString & fileName)
 {
+    const QFileInfo currentFileInfo(fileName);
+
     QApplication::setOverrideCursor( QCursor(Qt::WaitCursor) );
     statusBar()->showMessage(tr("Loading %1").arg(fileName));
 
@@ -734,7 +774,7 @@ bool MainWindow::openDwPng(const QString & fileName)
     overImg = QImage();
     openImgActions();
     setWindowTitle(fileName+"[*]");
-    QString fn = inFileInfo.fileName();
+    QString fn = currentFileInfo.fileName();
     info.fromImg(inImg);
     info.setFileName(fn);
     view->setMarkers(info.getLandmarks());
@@ -789,17 +829,35 @@ bool MainWindow::openDwPng(const QString & fileName)
 
     // show differences between left and right
     if(differencesLR){
+        bool hasRef = false;
         QFileInfo refFileInfo;
         if(fileInfoCount % 2 == 0)
         { // even
-            refFileInfo = fileInfoList.at(fileInfoCount+1); // use next as reference
+            if(fileInfoCount + 1 < fileInfoList.size()) {
+                refFileInfo = fileInfoList.at(fileInfoCount+1); // use next as reference
+                hasRef = true;
+            }
         }
         else
         { // odd
-            refFileInfo = fileInfoList.at(fileInfoCount-1); // use previous as reference
+            if(fileInfoCount > 0) {
+                refFileInfo = fileInfoList.at(fileInfoCount-1); // use previous as reference
+                hasRef = true;
+            }
         }
+
+        if(!hasRef) {
+            QApplication::restoreOverrideCursor();
+            statusBar()->showMessage(tr("Reference file for left-right comparison is missing"), 2000);
+            return true;
+        }
+
         dwImage refImg;
-        refImg.load(refFileInfo.absoluteFilePath());
+        if(!refImg.load(refFileInfo.absoluteFilePath())) {
+            QApplication::restoreOverrideCursor();
+            statusBar()->showMessage(tr("Cannot open reference file %1").arg(refFileInfo.absoluteFilePath()), 2000);
+            return true;
+        }
         WingInfo refInfo;
         refInfo.fromImg(refImg);
         reference = refInfo.toCoordList();
@@ -846,6 +904,8 @@ bool MainWindow::saveDwPng(QString & fileName)
     QApplication::setOverrideCursor( QCursor(Qt::WaitCursor) );
     std::vector < Coord > junc = view->landmarks();
     info.setLandmarks(junc);
+    const QString completeSuffix = QFileInfo(fileName).completeSuffix();
+    const char *format = dwImageFormat(completeSuffix);
 
     // remove text in old format
     bool ok;
@@ -854,12 +914,12 @@ bool MainWindow::saveDwPng(QString & fileName)
     {
         dwImage outImg = screenImg.dwCopy();
         info.toImg(outImg); //write wing info to image
-        ok = outImg.save( fileName, "PNG");
+        ok = outImg.save(fileName, format);
     }
     else
     {
         info.toImg(screenImg); //write wing info to image
-        ok = screenImg.save( fileName, "PNG");
+        ok = screenImg.save(fileName, format);
     }
     QApplication::restoreOverrideCursor();
     if(ok){
@@ -916,7 +976,7 @@ void MainWindow::removeFile()
 
 bool MainWindow::save()
 {
-    if (inFileInfo.completeSuffix()=="dw.png") {
+    if(isDwImageSuffix(inFileInfo.completeSuffix())) {
         QString fn = inFileInfo.absoluteFilePath();
         return saveDwPng(fn);
     } else {
@@ -932,7 +992,7 @@ bool MainWindow::saveAs(void)
     //    dialog.setConfirmOverwrite(true);
     //    dialog.setOption(QFileDialog::DontConfirmOverwrite, false); // by default
     dialog.setDefaultSuffix("dw.png"); // this is not possible with getSaveFileName
-    dialog.setNameFilter( tr("Image & data (*.dw.png)") );
+    dialog.setNameFilter(tr("Image & data (*.dw.png *.dw.jpg *.dw.jpeg)"));
 
     //There is a problem when the selected file exists therefore files are numbered until they do not exist.
     QString newName = inFileInfo.absolutePath() + "/" + inFileInfo.baseName() + ".dw.png"; //This is required for proper handling of ".dw.png"
@@ -952,9 +1012,9 @@ bool MainWindow::saveAs(void)
     QStringList fileNames = dialog.selectedFiles();
     QString fileName = fileNames.at(0);
 
-    // force the format .dw.png
+    // force data image extension
     QFileInfo localFileInfo(fileName);
-    if(localFileInfo.completeSuffix() != "dw.png")
+    if(!isDwImageSuffix(localFileInfo.completeSuffix()))
     {
         fileName = localFileInfo.filePath() + ".dw.png";
         localFileInfo.setFile(fileName);
@@ -1178,8 +1238,9 @@ void MainWindow::import()
         pngInfo.toImg(image);
 
         QString outFileName = imageInfo.absoluteFilePath();
-        if(imageInfo.completeSuffix().compare("dw.png", Qt::CaseInsensitive) != 0) {
-            outFileName = imageInfo.absolutePath() + "/" + imageInfo.baseName() + ".dw.png";
+        if(!isDwImageSuffix(imageInfo.completeSuffix())) {
+            QString outExt = dwImageExtensionFor(imageInfo.suffix());
+            outFileName = imageInfo.absolutePath() + "/" + imageInfo.baseName() + "." + outExt;
             QFileInfo outInfo(outFileName);
             if(outInfo.exists()) {
                 QApplication::restoreOverrideCursor();
@@ -1194,7 +1255,8 @@ void MainWindow::import()
             }
         }
 
-        if(!image.save(outFileName, "PNG"))
+        const char *format = dwImageFormat(QFileInfo(outFileName).completeSuffix());
+        if(!image.save(outFileName, format))
             statusBar()->showMessage(tr("Cannot save file %1").arg(outFileName), 2000);
     }
 
@@ -1310,7 +1372,7 @@ void MainWindow::exportDataDir()
     }
 
     QApplication::setOverrideCursor(Qt::WaitCursor);
-    QFileInfoList localFileInfoList = inDir.entryInfoList(QStringList("*.dw.png"), QDir::Files, QDir::Name );
+    QFileInfoList localFileInfoList = inDir.entryInfoList(dwImageNameFilters(), QDir::Files, QDir::Name );
     if(localFileInfoList.size() == 0)
         return;
 
@@ -1376,6 +1438,61 @@ void MainWindow::flipHor(){
     saveOn();
 }
 
+void MainWindow::flipHorDir()
+{
+    QString inDirName = QFileDialog::getExistingDirectory(this, tr("Choose a directory"),
+                                                          filePath, QFileDialog::ShowDirsOnly);
+    if (inDirName.isEmpty())
+        return;
+
+    QDir inDir(inDirName);
+    filePath = inDir.absolutePath();
+    QStringList extList = (QStringList() << "*.png" << "*.jpg" << "*.jpeg" << "*.bmp" << "*.tif" << "*.tiff");
+    QFileInfoList localFileInfoList = inDir.entryInfoList(extList, QDir::Files, QDir::Name);
+    if(localFileInfoList.size() == 0)
+        return;
+
+    QApplication::setOverrideCursor(QCursor(Qt::WaitCursor));
+    for (int i = 0; i < localFileInfoList.size(); ++i) {
+        QFileInfo localFileInfo = localFileInfoList.at(i);
+        QString fileName = localFileInfo.absoluteFilePath();
+        statusBar()->showMessage(tr("Reading file: %1").arg(fileName));
+        QApplication::processEvents();
+
+        dwImage img(fileName);
+        if(img.isNull())
+            continue;
+
+        WingInfo localInfo;
+        localInfo.fromImg(img);
+
+        std::vector< Coord > landmarks = localInfo.getLandmarks();
+        if(landmarks.size() > 0) {
+            dwRCoordList points(landmarks);
+            points.flipHor(img.width());
+            landmarks = points.coordList();
+            localInfo.setLandmarks(landmarks);
+        }
+
+        if(localInfo.hasScaleBar()) {
+            std::vector< Coord > scaleBar = localInfo.getScaleBar();
+            if(scaleBar.size() > 0) {
+                dwRCoordList scaleBarPoints(scaleBar);
+                scaleBarPoints.flipHor(img.width());
+                scaleBar = scaleBarPoints.coordList();
+                localInfo.setScaleBar(scaleBar, localInfo.getScaleReference());
+            }
+        }
+
+        img = img.mirrored(true, false);
+        localInfo.toImg(img);
+        img.save(fileName);
+    }
+
+    QApplication::restoreOverrideCursor();
+    statusBar()->showMessage(tr("Finished"), 2000);
+}
+
 void MainWindow::flipVer(){
     if(isNoImage())
         return;
@@ -1386,6 +1503,61 @@ void MainWindow::flipVer(){
     view->setMarkers(points.coordList());
     view->setImg(screenImg);
     saveOn();
+}
+
+void MainWindow::flipVerDir()
+{
+    QString inDirName = QFileDialog::getExistingDirectory(this, tr("Choose a directory"),
+                                                          filePath, QFileDialog::ShowDirsOnly);
+    if (inDirName.isEmpty())
+        return;
+
+    QDir inDir(inDirName);
+    filePath = inDir.absolutePath();
+    QStringList extList = (QStringList() << "*.png" << "*.jpg" << "*.jpeg" << "*.bmp" << "*.tif" << "*.tiff");
+    QFileInfoList localFileInfoList = inDir.entryInfoList(extList, QDir::Files, QDir::Name);
+    if(localFileInfoList.size() == 0)
+        return;
+
+    QApplication::setOverrideCursor(QCursor(Qt::WaitCursor));
+    for (int i = 0; i < localFileInfoList.size(); ++i) {
+        QFileInfo localFileInfo = localFileInfoList.at(i);
+        QString fileName = localFileInfo.absoluteFilePath();
+        statusBar()->showMessage(tr("Reading file: %1").arg(fileName));
+        QApplication::processEvents();
+
+        dwImage img(fileName);
+        if(img.isNull())
+            continue;
+
+        WingInfo localInfo;
+        localInfo.fromImg(img);
+
+        std::vector< Coord > landmarks = localInfo.getLandmarks();
+        if(landmarks.size() > 0) {
+            dwRCoordList points(landmarks);
+            points.flip(img.height());
+            landmarks = points.coordList();
+            localInfo.setLandmarks(landmarks);
+        }
+
+        if(localInfo.hasScaleBar()) {
+            std::vector< Coord > scaleBar = localInfo.getScaleBar();
+            if(scaleBar.size() > 0) {
+                dwRCoordList scaleBarPoints(scaleBar);
+                scaleBarPoints.flip(img.height());
+                scaleBar = scaleBarPoints.coordList();
+                localInfo.setScaleBar(scaleBar, localInfo.getScaleReference());
+            }
+        }
+
+        img = img.mirrored(false, true);
+        localInfo.toImg(img);
+        img.save(fileName);
+    }
+
+    QApplication::restoreOverrideCursor();
+    statusBar()->showMessage(tr("Finished"), 2000);
 }
 
 void MainWindow::rotate(){
@@ -1531,7 +1703,7 @@ void MainWindow::cropDir()
     for (int i = 0; i < localFileInfoList.size(); ++i) {
         inFileInfo = localFileInfoList.at(i);
 
-        if(inFileInfo.completeSuffix() == "dw.png")
+        if(isDwImageSuffix(inFileInfo.completeSuffix()))
             continue;
         if( !openDwPng(inFileInfo.absoluteFilePath()) )
             continue ;
@@ -1560,9 +1732,9 @@ void MainWindow::cropDir()
             QString cntStr;
             cntStr.setNum(wingCount);
             wingCount++;
-            QString dwpngFileName;
-            dwpngFileName = inFileInfo.path()+"/"+inFileInfo.baseName()+"_"+cntStr+".dw.png";
-            wingImg.save( dwpngFileName, "PNG");
+            QString outExt = dwImageExtensionFor(inFileInfo.suffix());
+            QString dwImgFileName = inFileInfo.path()+"/"+inFileInfo.baseName()+"_"+cntStr+"."+outExt;
+            wingImg.save(dwImgFileName, dwImageFormat(QFileInfo(dwImgFileName).completeSuffix()));
         }
     }
     QApplication::restoreOverrideCursor();
@@ -1982,7 +2154,7 @@ void MainWindow::lmarkFitDir()
     statusBar()->showMessage(tr("Finished"), 2000);
 }
 
-// read data from dw.png files in directory
+// read data from data images in directory
 dwRclList MainWindow::readDirData(QString &inDirName)
 {
     dwRclList rcl;
@@ -1995,7 +2167,7 @@ dwRclList MainWindow::readDirData(QString &inDirName)
 
     QApplication::setOverrideCursor( QCursor(Qt::WaitCursor) );
 
-    QStringList extList = (QStringList() << "*.dw.png");
+    QStringList extList = dwImageNameFilters();
     QFileInfoList fileList = inDir.entryInfoList(extList, QDir::Files, QDir::Name );
     for (int j = 0; j < fileList.size(); ++j) {
         QFileInfo localFileInfo = fileList.at(j);
@@ -2013,7 +2185,7 @@ dwRclList MainWindow::readDirData(QString &inDirName)
     statusBar()->showMessage(tr("Reading files finished."), 1000);
 
     if(rcl.size() == 0){
-        QMessageBox::warning(this, tr("Warning"), tr("No dw.png files found"));
+        QMessageBox::warning(this, tr("Warning"), tr("No data image files found"));
     }
 
     QString error = rcl.isSizeOk();
@@ -2188,7 +2360,7 @@ void MainWindow::protoSet()
     QString inFileName = QFileDialog
         ::getOpenFileName(this,
                           tr("Set prototype"), protoFilePath,
-                          tr("Images with landmarks (*.dw.png)"));
+                          tr("Images with landmarks (*.dw.png *.dw.jpg *.dw.jpeg)"));
 
     if (inFileName.isEmpty())
         return;
@@ -2433,7 +2605,7 @@ void MainWindow::semiOutline()
     //    }
 }
 
-// Process every .dw.png in a directory, detect its longes outline by thresholding,
+// Process every data image in a directory, detect its longest outline by thresholding,
 // and save the outline back into each image so the whole batch is ready for semilandmarking.
 void MainWindow::semiOutlineDir()
 {
@@ -2454,7 +2626,7 @@ void MainWindow::semiOutlineDir()
     QApplication::setOverrideCursor( QCursor(Qt::WaitCursor) );
     QDir inDir( inDirName );
     filePath = inDir.absolutePath();
-    QFileInfoList localFileInfoList = inDir.entryInfoList(QStringList("*.dw.png"), QDir::Files, QDir::Name );
+    QFileInfoList localFileInfoList = inDir.entryInfoList(dwImageNameFilters(), QDir::Files, QDir::Name );
     if(localFileInfoList.size() == 0)
         return;
     for (int i = 0; i < localFileInfoList.size(); ++i) {
@@ -2488,7 +2660,7 @@ void MainWindow::semiOutlineDir()
         theInfo.fromImg(theImg);
         theInfo.setOutline(outlineString);
         theInfo.toImg(theImg);
-        theImg.save(fileName, "PNG");
+        theImg.save(fileName, dwImageFormat(localFileInfo.completeSuffix()));
     }
     QApplication::restoreOverrideCursor();
     statusBar()->showMessage(tr("Finished"), 2000);
@@ -2521,7 +2693,7 @@ void MainWindow::semiLand1()
     view->setMarkers(semilandmarks);
 }
 
-// Batch-generate semilandmarks for all .dw.png files in a directory, using
+// Batch-generate semilandmarks for all data images in a directory, using
 // the first landmark in each image as start anchor on its outline.
 void MainWindow::semiLand1Dir()
 {
@@ -2542,7 +2714,7 @@ void MainWindow::semiLand1Dir()
     QApplication::setOverrideCursor( QCursor(Qt::WaitCursor) );
     QDir inDir( inDirName );
     filePath = inDir.absolutePath();
-    QFileInfoList localFileInfoList = inDir.entryInfoList(QStringList("*.dw.png"), QDir::Files, QDir::Name );
+    QFileInfoList localFileInfoList = inDir.entryInfoList(dwImageNameFilters(), QDir::Files, QDir::Name );
     if(localFileInfoList.size() == 0)
         return;
     for (int i = 0; i < localFileInfoList.size(); ++i) {
@@ -2568,7 +2740,7 @@ void MainWindow::semiLand1Dir()
         std::vector<Coord> semilandmarks = outline.semilandmarks(semiLndSize, lastPoint);
         theInfo.setLandmarks(semilandmarks);
         theInfo.toImg(theImg);
-        theImg.save(fileName, "PNG");
+        theImg.save(fileName, dwImageFormat(localFileInfo.completeSuffix()));
     }
     QApplication::restoreOverrideCursor();
     statusBar()->showMessage(tr("Finished"), 2000);
@@ -2603,7 +2775,7 @@ void MainWindow::semiLand2()
     view->setMarkers(semilandmarks);
 }
 
-// Batch-generate semilandmarks for all .dw.png files in a directory, using
+// Batch-generate semilandmarks for all data images in a directory, using
 // the first two landmarks in each image as start/end anchors on its outline.
 void MainWindow::semiLand2Dir()
 {
@@ -2624,7 +2796,7 @@ void MainWindow::semiLand2Dir()
     QApplication::setOverrideCursor( QCursor(Qt::WaitCursor) );
     QDir inDir( inDirName );
     filePath = inDir.absolutePath();
-    QFileInfoList localFileInfoList = inDir.entryInfoList(QStringList("*.dw.png"), QDir::Files, QDir::Name );
+    QFileInfoList localFileInfoList = inDir.entryInfoList(dwImageNameFilters(), QDir::Files, QDir::Name );
     if(localFileInfoList.size() == 0)
         return;
     for (int i = 0; i < localFileInfoList.size(); ++i) {
@@ -2651,14 +2823,14 @@ void MainWindow::semiLand2Dir()
         std::vector<Coord> semilandmarks = outline.semilandmarks2points(semiLndSize, fromPoint, toPoint);
         theInfo.setLandmarks(semilandmarks);
         theInfo.toImg(theImg);
-        theImg.save(fileName, "PNG");
+        theImg.save(fileName, dwImageFormat(localFileInfo.completeSuffix()));
     }
     QApplication::restoreOverrideCursor();
     statusBar()->showMessage(tr("Finished"), 2000);
 }
 
 // Align configurations of semilandmarks in a directory to a common outline-based mean shape.
-// The method reads each .dw.png, makes SLAO alignment, and writes aligned semilandmarks back.
+// The method reads each data image, makes SLAO alignment, and writes aligned semilandmarks back.
 void MainWindow::semiAlign()
 {
     QString inDirName = QFileDialog::getExistingDirectory(this, tr("Choose a directory"),
@@ -2678,11 +2850,11 @@ void MainWindow::semiAlign()
     QString outDirPath;
     QDir outDir;
 
-    QStringList extList = (QStringList() << "*.dw.png");
+    QStringList extList = dwImageNameFilters();
     QFileInfoList fileList = inDir.entryInfoList(extList, QDir::Files, QDir::Name);
     if (fileList.isEmpty()) {
         QApplication::restoreOverrideCursor();
-        QMessageBox::warning(this, tr("Warning"), tr("No .dw.png files found in the selected directory."));
+        QMessageBox::warning(this, tr("Warning"), tr("No data image files found in the selected directory."));
         return;
     }
 
@@ -2802,7 +2974,7 @@ void MainWindow::semiAlign()
         pngInfo.setLandmarks(junc);
         pngInfo.toImg(theImg);
 
-        bool saved = theImg.save(outImgName, "PNG");
+        bool saved = theImg.save(outImgName, dwImageFormat(QFileInfo(outImgName).completeSuffix()));
         if (!saved) {
             statusBar()->showMessage(tr("Failed to save %1").arg(outImgName), 2000);
         }
@@ -3114,7 +3286,7 @@ void MainWindow::idDir()
 
     QDir inDir( inDirName );
     filePath = inDir.absolutePath();
-    QFileInfoList localFileInfoList = inDir.entryInfoList(QStringList("*.dw.png"), QDir::Files, QDir::Name );
+    QFileInfoList localFileInfoList = inDir.entryInfoList(dwImageNameFilters(), QDir::Files, QDir::Name );
     if(localFileInfoList.size() == 0)
         return;
 
@@ -3179,7 +3351,7 @@ void MainWindow::idDirAll()
 
     QDir inDir( inDirName );
     filePath = inDir.absolutePath();
-    QFileInfoList localFileInfoList = inDir.entryInfoList(QStringList("*.dw.png"), QDir::Files, QDir::Name );
+    QFileInfoList localFileInfoList = inDir.entryInfoList(dwImageNameFilters(), QDir::Files, QDir::Name );
     if(localFileInfoList.size() == 0)
         return;
 
@@ -3239,7 +3411,7 @@ void MainWindow::idDirDir()
 
         QDir inSubDir( inSubDirName );
         filePath = inSubDir.absolutePath();
-        QFileInfoList subFileInfoList = inSubDir.entryInfoList( QStringList("*.dw.png"), QDir::Files, QDir::Name );
+        QFileInfoList subFileInfoList = inSubDir.entryInfoList(dwImageNameFilters(), QDir::Files, QDir::Name);
         if(subFileInfoList.size() == 0) continue;
 
         dwRclList subRcl;
@@ -3267,7 +3439,7 @@ void MainWindow::idDirDir()
     dataWindow->show();
 }
 
-// classify data from dw.png, tps or csv file
+// classify data from data images, tps or csv file
 void MainWindow::idData()
 {
     QDomDocument XmlDoc = loadXmlDoc(idFilePath);
@@ -3336,6 +3508,7 @@ dwRclList MainWindow::getRclData()
         return rcl;
     }
 
+    inFileInfo = dataFileInfo;
     return rcl;
 }
 
