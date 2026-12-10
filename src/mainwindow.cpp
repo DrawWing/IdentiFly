@@ -1226,15 +1226,13 @@ void MainWindow::import()
             imageInfo.setFile(inFileInfo.absolutePath() + "/" + imageName);
 
         QString fileName = imageInfo.absoluteFilePath();
-        statusBar()->showMessage(tr("Importing file: %1").arg(fileName));
-
+        statusBar()->showMessage(tr("Reading file: %1").arg(fileName));
+        QApplication::processEvents();
         dwImage image(fileName);
         if(image.isNull()) {
             statusBar()->showMessage(tr("Cannot open file %1").arg(fileName), 2000);
             continue;
         }
-        statusBar()->showMessage(tr("Importing %1").arg(fileName));
-        QApplication::processEvents();
 
         rcl.flip(image.height());
         WingInfo pngInfo;
@@ -1385,6 +1383,7 @@ void MainWindow::exportDataDir()
         QFileInfo localFileInfo = localFileInfoList.at(i);
         QString fileName = localFileInfo.absoluteFilePath();
         statusBar()->showMessage(tr("Reading file: %1").arg(fileName));
+        QApplication::processEvents();
         dwImage img(fileName);
         WingInfo localInfo;
         QString fn = localFileInfo.fileName();
@@ -1404,17 +1403,9 @@ void MainWindow::exportDataDir()
             if(i==0)
                 data = localInfo.toTxtHead();
             data += localInfo.toTxtRow();
-
-            //            //export whole imgage text
-            //            QString inTxt = img.text();
-            //            inTxt.replace("\n", "#");
-            //            inTxt.append("\n");
-            //            data += inTxt;
         }
-
         outStream << data;
     }
-
     QApplication::restoreOverrideCursor();
     statusBar()->showMessage(tr("File saved"), 2000);
 }
