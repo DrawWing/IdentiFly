@@ -1984,7 +1984,7 @@ void MainWindow::lmarkResetDir()
     std::vector< realCoord > prototypeLandmarks = prototypeInfo.getLandmarks();
 
     filePath = inDir.absolutePath();
-    QFileInfoList localFileInfoList = inDir.entryInfoList(QStringList("*.png"), QDir::Files, QDir::Name );
+    QFileInfoList localFileInfoList = inDir.entryInfoList(dwImageNameFilters(), QDir::Files, QDir::Name );
     if(localFileInfoList.size() == 0)
         return;
     QApplication::setOverrideCursor( QCursor(Qt::WaitCursor) );
@@ -2000,7 +2000,7 @@ void MainWindow::lmarkResetDir()
         theInfo.fromImg(img);
         theInfo.setLandmarks(prototypeLandmarks);
         theInfo.toImg(img);
-        img.save( fileName, "PNG");
+        img.save(fileName);
     }
     QApplication::restoreOverrideCursor();
     statusBar()->showMessage(tr("Finished"), 2000);
@@ -2110,7 +2110,7 @@ void MainWindow::lmarkFitDir()
     QDir inDir( inDirName );
     filePath = inDir.absolutePath();
 
-    QFileInfoList localFileInfoList = inDir.entryInfoList(QStringList("*.png"), QDir::Files, QDir::Name );
+    QFileInfoList localFileInfoList = inDir.entryInfoList(dwImageNameFilters(), QDir::Files, QDir::Name );
     if(localFileInfoList.size() == 0)
         return;
 
@@ -2143,7 +2143,7 @@ void MainWindow::lmarkFitDir()
 
         info.setLandmarks(fittedLandmarks);
         info.toImg(img);
-        img.save( fileName, "PNG");
+        img.save(fileName);
     }
     QApplication::restoreOverrideCursor();
     statusBar()->showMessage(tr("Finished"), 2000);
@@ -2496,7 +2496,7 @@ bool MainWindow::protoLoadDir(QDir dir)
 
     QString thePath = inDir.absolutePath();
 
-    QFileInfoList localFileInfoList = inDir.entryInfoList(QStringList("*.png"), QDir::Files, QDir::Name );
+    QFileInfoList localFileInfoList = inDir.entryInfoList(dwImageNameFilters(), QDir::Files, QDir::Name );
     if(localFileInfoList.size() == 0)
         return false;
 
@@ -3061,7 +3061,7 @@ void MainWindow::setResolutionDir()
 
     QDir inDir( inDirName );
     filePath = inDir.absolutePath();
-    QFileInfoList localFileInfoList = inDir.entryInfoList(QStringList("*.png"), QDir::Files, QDir::Name );
+    QFileInfoList localFileInfoList = inDir.entryInfoList(dwImageNameFilters(), QDir::Files, QDir::Name );
     if(localFileInfoList.size() == 0)
         return;
     QApplication::setOverrideCursor( QCursor(Qt::WaitCursor) );
@@ -3080,8 +3080,7 @@ void MainWindow::setResolutionDir()
         localInfo.setResolution(inNumber);
 
         localInfo.toImg(img); //write wing info to image
-        img.save( fileName, "PNG");
-
+        img.save(fileName);
     }
     statusBar()->showMessage(tr("Finished"), 2000);
     QApplication::restoreOverrideCursor();
@@ -3569,7 +3568,7 @@ void MainWindow::resetTxtDir()
 
     QDir inDir( inDirName );
     filePath = inDir.absolutePath();
-    QFileInfoList localFileInfoList = inDir.entryInfoList(QStringList("*.png"), QDir::Files, QDir::Name );
+    QFileInfoList localFileInfoList = inDir.entryInfoList(dwImageNameFilters(), QDir::Files, QDir::Name );
     if(localFileInfoList.size()==0)
         return;
     QApplication::setOverrideCursor( QCursor(Qt::WaitCursor) );
@@ -3589,7 +3588,7 @@ void MainWindow::resetTxtDir()
         inInfo.toImg(outImg);
 
         QString outFileName = outDir.path()+"/"+ localFileInfo.fileName();
-        outImg.save( outFileName, "PNG");
+        outImg.save(outFileName);
     }
     QApplication::restoreOverrideCursor();
     statusBar()->showMessage(tr("Finished"), 2000);
@@ -3643,7 +3642,7 @@ void MainWindow::reconfig()
 
     QDir inDir( inDirName );
     filePath = inDir.absolutePath();
-    QFileInfoList localFileInfoList = inDir.entryInfoList(QStringList("*.png"), QDir::Files, QDir::Name );
+    QFileInfoList localFileInfoList = inDir.entryInfoList(dwImageNameFilters(), QDir::Files, QDir::Name );
     if(localFileInfoList.size() == 0)
         return;
 
@@ -3667,7 +3666,7 @@ void MainWindow::reconfig()
         localInfo.XmlReconfiguration(XmlDoc);
         localInfo.toImg(theImg); //write wing info to image
 
-        theImg.save( fileName, "PNG");
+        theImg.save(fileName);
     }
     QApplication::restoreOverrideCursor();
     statusBar()->showMessage(tr("Finished"), 2000);
