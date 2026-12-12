@@ -22,6 +22,7 @@
 #include <QSettings>
 #include <QStatusBar>
 #include <QDebug> // qDebug
+#include <QImageReader>
 
 #include "dwOptions.h"
 #include "dwRclList.h"
@@ -41,6 +42,20 @@ namespace {
 QStringList dwImageNameFilters()
 {
     return QStringList() << "*.dw.png" << "*.dw.jpg" << "*.dw.jpeg";
+}
+
+QStringList qtImageNameFilters()
+{
+    QStringList filters;
+    const QList<QByteArray> formats = QImageReader::supportedImageFormats();
+    for (const QByteArray &format : formats) {
+        const QString suffix = QString::fromLatin1(format).toLower();
+        if (!suffix.isEmpty())
+            filters << "*." + suffix;
+    }
+    filters.removeDuplicates();
+    filters.sort();
+    return filters;
 }
 
 bool isDwImageSuffix(const QString &completeSuffix)
@@ -1442,8 +1457,7 @@ void MainWindow::flipHorDir()
 
     QDir inDir(inDirName);
     filePath = inDir.absolutePath();
-    QStringList extList = (QStringList() << "*.png" << "*.jpg" << "*.jpeg" << "*.bmp" << "*.tif" << "*.tiff");
-    QFileInfoList localFileInfoList = inDir.entryInfoList(extList, QDir::Files, QDir::Name);
+    QFileInfoList localFileInfoList = inDir.entryInfoList(qtImageNameFilters(), QDir::Files, QDir::Name);
     if(localFileInfoList.size() == 0)
         return;
 
@@ -1509,8 +1523,7 @@ void MainWindow::flipVerDir()
 
     QDir inDir(inDirName);
     filePath = inDir.absolutePath();
-    QStringList extList = (QStringList() << "*.png" << "*.jpg" << "*.jpeg" << "*.bmp" << "*.tif" << "*.tiff");
-    QFileInfoList localFileInfoList = inDir.entryInfoList(extList, QDir::Files, QDir::Name);
+    QFileInfoList localFileInfoList = inDir.entryInfoList(qtImageNameFilters(), QDir::Files, QDir::Name);
     if(localFileInfoList.size() == 0)
         return;
 
@@ -1627,7 +1640,7 @@ void MainWindow::grayscaleDir(){
 
     QDir inDir( inDirName );
     filePath = inDir.absolutePath();
-    QFileInfoList localFileInfoList = inDir.entryInfoList(QStringList("*.png"), QDir::Files, QDir::Name );
+    QFileInfoList localFileInfoList = inDir.entryInfoList(qtImageNameFilters(), QDir::Files, QDir::Name );
     if(localFileInfoList.size() == 0)
         return;
     QApplication::setOverrideCursor( QCursor(Qt::WaitCursor) );
@@ -1642,7 +1655,7 @@ void MainWindow::grayscaleDir(){
         if(!img.isGrayTable())
         {
             img = img.convertToGray8();
-            img.save( fileName, "PNG");
+            img.save(fileName);
         }
     }
     QApplication::restoreOverrideCursor();
@@ -1691,9 +1704,11 @@ void MainWindow::cropDir()
     QApplication::setOverrideCursor( QCursor(Qt::WaitCursor) );
     QDir inDir( inDirName );
     filePath = inDir.absolutePath();
-    QFileInfoList localFileInfoList = inDir.entryInfoList(QStringList("*.png"), QDir::Files, QDir::Name );
-    if(localFileInfoList.size() == 0)
+    QFileInfoList localFileInfoList = inDir.entryInfoList(qtImageNameFilters(), QDir::Files, QDir::Name );
+    if(localFileInfoList.size() == 0) {
+        QApplication::restoreOverrideCursor();
         return;
+    }
 
     for (int i = 0; i < localFileInfoList.size(); ++i) {
         inFileInfo = localFileInfoList.at(i);
@@ -1727,9 +1742,10 @@ void MainWindow::cropDir()
             QString cntStr;
             cntStr.setNum(wingCount);
             wingCount++;
-            QString outExt = dwImageExtensionFor(inFileInfo.suffix());
+            QString outExt = "dw." + inFileInfo.suffix();
             QString dwImgFileName = inFileInfo.path()+"/"+inFileInfo.baseName()+"_"+cntStr+"."+outExt;
-            wingImg.save(dwImgFileName, dwImageFormat(QFileInfo(dwImgFileName).completeSuffix()));
+            if(!wingImg.save(dwImgFileName))
+                statusBar()->showMessage(tr("Cannot save file %1").arg(dwImgFileName), 2000);
         }
     }
     QApplication::restoreOverrideCursor();
@@ -1756,7 +1772,7 @@ void MainWindow::scaleDir()
 
     QDir inDir( inDirName );
     filePath = inDir.absolutePath();
-    QFileInfoList localFileInfoList = inDir.entryInfoList(QStringList("*.png"), QDir::Files, QDir::Name );
+    QFileInfoList localFileInfoList = inDir.entryInfoList(qtImageNameFilters(), QDir::Files, QDir::Name );
     if(localFileInfoList.size() == 0)
         return;
     QApplication::setOverrideCursor( QCursor(Qt::WaitCursor) );
@@ -1769,9 +1785,8 @@ void MainWindow::scaleDir()
         dwImage img(fileName);
 
         const double scale = inNumber;
-
         img = img.scale(scale); // landmarks are scaled inside
-        img.save( fileName, "PNG");
+        img.save(fileName);
     }
     QApplication::restoreOverrideCursor();
     statusBar()->showMessage(tr("Finished"), 2000);
