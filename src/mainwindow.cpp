@@ -1226,13 +1226,14 @@ void MainWindow::import()
 
     QApplication::setOverrideCursor(Qt::WaitCursor);
 
+    QString error;
     std::vector< dwRCoordList > configurations = rclList.list();
     for(unsigned i = 0; i < configurations.size(); ++i) {
         dwRCoordList rcl = configurations[i];
         QString imageName = rcl.getId();
 
         if(imageName.isEmpty()) {
-            statusBar()->showMessage(tr("Import row %1 has no image ID").arg(i + 1), 2000);
+            error.append(tr("Import row %1 has no image ID.\n").arg(i + 1));
             continue;
         }
 
@@ -1245,7 +1246,7 @@ void MainWindow::import()
         QApplication::processEvents();
         dwImage image(fileName);
         if(image.isNull()) {
-            statusBar()->showMessage(tr("Cannot open file %1").arg(fileName), 2000);
+            error.append(tr("Cannot open file %1.\n").arg(fileName));
             continue;
         }
 
@@ -1260,25 +1261,24 @@ void MainWindow::import()
             outFileName = imageInfo.absolutePath() + "/" + imageInfo.baseName() + "." + outExt;
             QFileInfo outInfo(outFileName);
             if(outInfo.exists()) {
-                QApplication::restoreOverrideCursor();
-                QMessageBox::StandardButton reply =
-                    QMessageBox::warning(this, tr("Warning"),
-                                         tr("The file %1 exists.\n"
-                                            "Do you want to replace it?").arg(outFileName),
-                                         QMessageBox::Yes | QMessageBox::No, QMessageBox::No);
-                QApplication::setOverrideCursor(Qt::WaitCursor);
-                if(reply == QMessageBox::No)
-                    continue;
+                error.append(tr("The file %1 exists.\n").arg(outFileName));
+                continue;
             }
         }
 
         const char *format = dwImageFormat(QFileInfo(outFileName).completeSuffix());
         if(!image.save(outFileName, format))
-            statusBar()->showMessage(tr("Cannot save file %1").arg(outFileName), 2000);
+            error.append(tr("Cannot save file %1.\n").arg(outFileName));
     }
 
     QApplication::restoreOverrideCursor();
     statusBar()->showMessage(tr("Finished"), 2000);
+
+    if(!error.isEmpty()){
+        TxtWindow * dataWindow = new TxtWindow(error, this);
+        dataWindow->setWindowTitle(tr("Import")+"[*]");
+        dataWindow->show();
+    }
 }
 
 bool MainWindow::saveAsTps(QString & fileName)
