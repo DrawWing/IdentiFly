@@ -37,6 +37,7 @@
 */
 
 #include <math.h>
+#include <cmath>
 #include "dwChisqr.h"
 
 dwChisqr::dwChisqr()
@@ -48,7 +49,7 @@ dwChisqr::dwChisqr()
 // Cv critical value
 double dwChisqr::probability(int Dof, double Cv)
 {
-    if(Cv < 0 || Dof < 1)
+    if(Cv < 0 || Dof < 1 || !std::isfinite(Cv))
      {
          return 0.0;
      }
@@ -67,12 +68,21 @@ double dwChisqr::probability(int Dof, double Cv)
      }
 
      long double gammaK = gamma(K);
+     if(!std::isfinite(static_cast< double >(gammaK)))
+         return 0.0;
      // long double gammaK = tgamma(K); // use of tgamma from <cmath>
      long double p = PValue / gammaK;
+     if(!std::isfinite(static_cast< double >(p)))
+         return 0.0;
      // does not work if PValue /= gamma(K);
      //PValue /= tgamma(K);
 
-     return (1.0 - p);
+     long double probability = 1.0 - p;
+     if(probability < 0.0)
+         probability = 0.0;
+     else if(probability > 1.0)
+         probability = 1.0;
+     return static_cast< double >(probability);
 }
 
 /*

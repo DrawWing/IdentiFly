@@ -22,11 +22,58 @@
 #include <QGraphicsScene>
 //#include <QSvgGenerator>
 
+#include <algorithm>
+#include <cmath>
+#include <limits>
+
 #include <opencv2/core/core.hpp>
 #include <opencv2/highgui/highgui.hpp>
 #include <opencv2/ml/ml.hpp>
 
 using namespace cv;
+
+namespace {
+
+double eigenvalueAt(const cv::Mat & eigenvalues, int index)
+{
+    if(eigenvalues.rows == 1)
+        return eigenvalues.at< double >(0, index);
+    return eigenvalues.at< double >(index, 0);
+}
+
+int effectiveEigenvalueDimension(const cv::Mat & eigenvalues)
+{
+    if(eigenvalues.empty())
+        return 0;
+
+    const int eigenvalueCount = eigenvalues.rows == 1
+            ? eigenvalues.cols
+            : eigenvalues.rows;
+
+    double largestMagnitude = 0.0;
+    for(int i = 0; i < eigenvalueCount; ++i)
+        largestMagnitude = std::max(largestMagnitude,
+                                    std::abs(eigenvalueAt(eigenvalues, i)));
+
+    if(largestMagnitude == 0.0)
+        return 0;
+
+    const double tolerance = std::numeric_limits< double >::epsilon()
+            * eigenvalueCount
+            * largestMagnitude;
+
+    int validDim = 0;
+    for(int i = 0; i < eigenvalueCount; ++i)
+    {
+        const double eigenvalue = eigenvalueAt(eigenvalues, i);
+        if(eigenvalue <= tolerance)
+            break;
+        ++validDim;
+    }
+    return validDim;
+}
+
+}
 
 dwLdaGm::dwLdaGm()
 {
@@ -534,18 +581,16 @@ dwDataSet dwLdaGm::cvaMD(dwRclList & inList)
             // convert eigenvalues vector to cov matrix
             // diagonal is from eigenvalues the rest is 0
             // remove pc with negative eigenvalues
-            int validDim = 0;
-            for(int i = 0; i < E.rows; ++i)
-            {
-                if(E.at< double >(0,i) > 0.0)
-                    ++validDim;
-                else
-                    break;
-            }
+            int validDim = effectiveEigenvalueDimension(E);
             cv::Mat A = Mat::zeros( validDim, validDim, CV_64FC1);
             for(int i = 0; i < validDim; ++i)
             {
-                A.at< double >(i,i) = E.at< double >(0,i);
+                A.at< double >(i,i) = eigenvalueAt(E, i);
+            }
+            if(validDim == 0)
+            {
+                outData.push_back(0.0);
+                continue;
             }
             cv::Mat partV(V.t(), cv::Range(0,V.rows), cv::Range(0,validDim));
             cv::Mat theScores = scoresMat * partV;
@@ -634,27 +679,30 @@ dwDataSet dwLdaGm::cvaProb(dwRclList & inList)
 //                    break;
 //            }
             // remove pc with negative eigenvalues
-            int validDim = 0;
-            for(int i = 0; i < E.rows; ++i)
-            {
-                if(E.at< double >(0,i) > 0.0)
-                    ++validDim;
-                else
-                    break;
-            }
+            int validDim = effectiveEigenvalueDimension(E);
             cv::Mat A = Mat::zeros( validDim, validDim, CV_64FC1);
             for(int i = 0; i < validDim; ++i)
             {
-                A.at< double >(i,i) = E.at< double >(0,i);
+                A.at< double >(i,i) = eigenvalueAt(E, i);
+            }
+            if(validDim == 0)
+            {
+                outData.push_back(0.0);
+                continue;
             }
             cv::Mat partV(V.t(), cv::Range(0,V.rows), cv::Range(0,validDim));
             cv::Mat theScores = scoresMat * partV;
             cv::Mat theMean = mean1Mat * partV;
             cv::Mat theIcovar;
-            invert(A, theIcovar, DECOMP_SVD);
-            double theDist = Mahalanobis(theScores, theMean, theIcovar);
             dwChisqr chi;
-            double probability = chi.probability(validDim, theDist*theDist);
+            double probability = 0.0;
+            if(validDim > 0)
+            {
+                invert(A, theIcovar, DECOMP_SVD);
+                double theDist = Mahalanobis(theScores, theMean, theIcovar);
+                if(std::isfinite(theDist))
+                    probability = chi.probability(validDim, theDist*theDist);
+            }
 
 //            cv::Mat A = Mat::zeros( E.rows, E.rows, CV_64FC1);
 //            for(int i = 0; i < E.rows; ++i)
@@ -1304,19 +1352,14 @@ double dwLdaGm::mahDist(dwData inData, dwData inMean, dwDataSet inCov)
     // convert eigenvalues vector to cov matrix
     // diagonal is from eigenvalues the rest is 0
     // remove pc with negative eigenvalues
-    int validDim = 0;
-    for(int i = 0; i < E.rows; ++i)
-    {
-        if(E.at< double >(0,i) > 0.0)
-            ++validDim;
-        else
-            break;
-    }
+    int validDim = effectiveEigenvalueDimension(E);
     cv::Mat A = Mat::zeros( validDim, validDim, CV_64FC1);
     for(int i = 0; i < validDim; ++i)
-    { // should offdiagonal be set to zero here?
-        A.at< double >(i,i) = E.at< double >(0,i);
+    {
+        A.at< double >(i,i) = eigenvalueAt(E, i);
     }
+    if(validDim == 0)
+        return 0.0;
     cv::Mat partV(V.t(), cv::Range(0,V.rows), cv::Range(0,validDim));
     cv::Mat theScores = scoresMat * partV;
     cv::Mat theMean = meanMat * partV;
