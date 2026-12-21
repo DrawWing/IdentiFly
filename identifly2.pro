@@ -82,8 +82,8 @@ RESOURCES += \
 win32:RC_ICONS = assets/identifly.ico
 
 TARGET = IdentiFly
-VERSION = 2.0.0
-DEFINES += VERSION_STRING=\\\"2.0.0\\\"
+VERSION = 2.0.1
+DEFINES += VERSION_STRING=\\\"2.0.1\\\"
 
 win32 {
 DESTDIR = $$PWD/../IdentiFly-windows-binaries

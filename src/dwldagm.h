@@ -29,25 +29,25 @@ class dwLdaGm
 {
 public:
     dwLdaGm();
-    dwLdaGm(QDomDocument xmlDoc);
-    void fromXml(QDomDocument XmlDoc);
+    dwLdaGm(const QDomDocument & xmlDoc);
+    void fromXml(const QDomDocument & XmlDoc);
     QString getError() const;
     QString getPrototype() const;
     unsigned getReferenceSize() const;
     bool isSane();
-    bool hasLda();
+    bool hasLda() const;
     QString classify(dwRCoordList inList);
-    int classifyCv(dwData inData);
-    QStringList classify(dwRclList & inList);
-    QString classifyTab(dwRclList & inList);
-    dwDataSet cvaMD(dwRclList & inList);
-    dwDataSet cvaProb(dwRclList & inList);
-    dwDataSet cvaDistProb(dwRclList & inList);
-    dwDataSet cvaScores(dwRclList & inList);
-    dwDataSet ldaScores(dwRclList & inList);
-    QImage cvaDiagram(dwRclList & inList, unsigned cvX = 1, unsigned cvY = 2);
-    dwDataSet confusionMat(dwDataSet inData, int idSize);
-    dwDataSet confusionMatLoo(dwDataSet inData, int idSize);
+    int classifyCv(const dwData & inData);
+    QStringList classify(const dwRclList & inList);
+    QString classifyTab(const dwRclList & inList);
+    dwDataSet cvaMD(const dwRclList & inList);
+    dwDataSet cvaProb(const dwRclList & inList);
+    dwDataSet cvaDistProb(const dwRclList & inList);
+    dwDataSet cvaScores(const dwRclList & inList);
+    dwDataSet ldaScores(const dwRclList & inList);
+    QImage cvaDiagram(const dwRclList & inList, unsigned cvX = 1, unsigned cvY = 2);
+    dwDataSet confusionMat(const dwDataSet & inData, int idSize);
+    dwDataSet confusionMatLoo(const dwDataSet & inData, int idSize);
 
 private:
     dwRCoordList reference;
@@ -62,15 +62,14 @@ private:
     std::vector< QString > clasName;
     QStringList renameShort;
     QStringList renameLong;
-    double version;
 
-    void extractLdaGmData(QDomElement & ldaGmElement);
-    void extractCvaData(QDomElement & cvaElement);
-    void extractLdaData(QDomElement & inElement);
-    void extractRename(QDomElement & inElement);
-    dwDataSet extractMatrix(QDomElement inElement);
+    void extractLdaGmData(const QDomElement & ldaGmElement);
+    void extractCvaData(const QDomElement & cvaElement);
+    void extractLdaData(const QDomElement & inElement);
+    void extractRename(const QDomElement & inElement);
+    dwDataSet extractMatrix(const QDomElement & inElement);
     void renameInData();
-    double mahDist(dwData inData, dwData inMean, dwDataSet inCov);
+    double mahDist(const dwData & inData, const dwData & inMean, const dwDataSet & inCov);
     double cdfProb(double inVal) const;
     void reset();
     bool alignToReference(dwRCoordList & inList);

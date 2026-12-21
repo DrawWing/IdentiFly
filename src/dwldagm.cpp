@@ -32,6 +32,10 @@
 using namespace cv;
 
 namespace {
+const double kProcrustesWarningThreshold = 100.0;
+const double kCvaEllipseChiSquare = 2.4477;
+const int kDiagramWidth = 400;
+const double kNormalCdfApproxCoeff = 0.626657069;
 
 double eigenvalueAt(const cv::Mat & eigenvalues, int index)
 {
@@ -79,12 +83,12 @@ dwLdaGm::dwLdaGm()
     reset();
 }
 
-dwLdaGm::dwLdaGm(QDomDocument xmlDoc)
+dwLdaGm::dwLdaGm(const QDomDocument & xmlDoc)
 {
     fromXml(xmlDoc);
 }
 
-void dwLdaGm::fromXml(QDomDocument XmlDoc)
+void dwLdaGm::fromXml(const QDomDocument & XmlDoc)
 {
     reset();
 
@@ -95,9 +99,6 @@ void dwLdaGm::fromXml(QDomDocument XmlDoc)
         error = QObject::tr("No <%1> element found in the XML file!").arg(elementName);
         return;
     }
-    QString versionTxt = docElement.attribute("version");
-    version = versionTxt.toDouble();
-
     QDomElement ldaGmElement;
     QDomElement cvaElement;
     QDomNodeList docElemList = docElement.childNodes();
@@ -160,7 +161,7 @@ void dwLdaGm::renameInData()
     }
 }
 
-void dwLdaGm::extractLdaGmData(QDomElement & ldaGmElement)
+void dwLdaGm::extractLdaGmData(const QDomElement & ldaGmElement)
 {
     QDomNodeList ldaElemList = ldaGmElement.childNodes();
     for(int i = 0; i < ldaElemList.size(); ++i){
@@ -181,7 +182,7 @@ void dwLdaGm::extractLdaGmData(QDomElement & ldaGmElement)
     }
 }
 
-void dwLdaGm::extractCvaData(QDomElement & cvaElement)
+void dwLdaGm::extractCvaData(const QDomElement & cvaElement)
 {
     QDomNodeList cvaElemList = cvaElement.childNodes();
     for(int i = 0; i < cvaElemList.size(); ++i){
@@ -220,7 +221,7 @@ void dwLdaGm::extractCvaData(QDomElement & cvaElement)
         }
     }
 }
-void dwLdaGm::extractLdaData(QDomElement & inElement)
+void dwLdaGm::extractLdaData(const QDomElement & inElement)
 {
     QDomNodeList cvaElemList = inElement.childNodes();
     for(int i = 0; i < cvaElemList.size(); ++i){
@@ -260,7 +261,7 @@ void dwLdaGm::extractLdaData(QDomElement & inElement)
     clasName = cvMeans.getRowNames();
 }
 
-void dwLdaGm::extractRename(QDomElement & inElement)
+void dwLdaGm::extractRename(const QDomElement & inElement)
 {
     QDomNodeList inElemList = inElement.childNodes();
     for(int i = 0; i < inElemList.size(); ++i){
@@ -285,7 +286,7 @@ void dwLdaGm::extractRename(QDomElement & inElement)
     }
 }
 
-dwDataSet dwLdaGm::extractMatrix(QDomElement inElement)
+dwDataSet dwLdaGm::extractMatrix(const QDomElement & inElement)
 {
     dwDataSet outData;
     outData.fromXml(inElement);
@@ -316,7 +317,6 @@ void dwLdaGm::reset()
     clasName.clear();
     renameShort.clear();
     renameLong.clear();
-    version = 0.0;
 }
 
 bool dwLdaGm::alignToReference(dwRCoordList & inList)
@@ -414,7 +414,7 @@ bool dwLdaGm::isSane()
     return true;
 }
 
-bool dwLdaGm::hasLda()
+bool dwLdaGm::hasLda() const
 {
     if(cf.size() == 0)
         return false;
@@ -434,7 +434,7 @@ QString dwLdaGm::classify(dwRCoordList inList)
 
     // Validate landmark count.
     unsigned refSize = reference.size();
-    if(inList.list().size() < refSize)
+    if(inList.size() < refSize)
     {
         error = QObject::tr("Number of landmarks smaller than %1.").arg(refSize);
         return outStr;
@@ -444,10 +444,10 @@ QString dwLdaGm::classify(dwRCoordList inList)
 
     // Align input landmarks to reference before scoring.
     double procrustesD = inList.superimpose(reference);
-    double thdDistance = 100.0;
-    if (procrustesD > thdDistance)
+    if (procrustesD > kProcrustesWarningThreshold)
         qDebug() << "Large procrustes distance between reference and input: " << procrustesD;
 
+    const std::vector< realCoord > inCoords = inList.list();
     double maxScore = -999999.9;
     int maxSpecies = 0;
     for(unsigned species = 0; species < cf.rows(); ++species){
@@ -456,9 +456,9 @@ QString dwLdaGm::classify(dwRCoordList inList)
         double score = 0;
         unsigned vecI = 0;
         for(unsigned i = 0; i < refSize; ++i){
-            score += inList.list().at(i).dx() * curVec.at(vecI);
+            score += inCoords.at(i).dx() * curVec.at(vecI);
             ++vecI;
-            score += inList.list().at(i).dy() * curVec.at(vecI);
+            score += inCoords.at(i).dy() * curVec.at(vecI);
             ++vecI;
         }
         score += curVec.at(vecI);
@@ -472,10 +472,11 @@ QString dwLdaGm::classify(dwRCoordList inList)
 }
 
 // Returns class index or -1 on invalid input.
-int dwLdaGm::classifyCv(dwData inData)
+int dwLdaGm::classifyCv(const dwData & inData)
 {
     // Validate landmark count.
-    dwRCoordList inList = inData.toRCoordList();
+    dwData alignedData = inData;
+    dwRCoordList inList = alignedData.toRCoordList();
     unsigned refSize = reference.size();
     if(inList.size() < refSize)
     {
@@ -485,16 +486,16 @@ int dwLdaGm::classifyCv(dwData inData)
     inList.setValidSize(refSize);
 
     inList.superimpose(reference);
-    inData.fromRCoordList(inList);
+    alignedData.fromRCoordList(inList);
 
     dwData theMean = cvMeans.at(0);
     dwDataSet theCov = cvCovVec.at(0);
-    double minDist = mahDist(inData, theMean, theCov);
+    double minDist = mahDist(alignedData, theMean, theCov);
     int maxSpecies = 0;
     for(unsigned species = 1; species < cvMeans.rows(); ++species){
         theMean = cvMeans.at(species);
         theCov = cvCovVec.at(species);
-        double dist = mahDist(inData, theMean, theCov);
+        double dist = mahDist(alignedData, theMean, theCov);
         if(dist < minDist){
             minDist = dist;
             maxSpecies = species;
@@ -503,7 +504,7 @@ int dwLdaGm::classifyCv(dwData inData)
     return maxSpecies;
 }
 
-QStringList dwLdaGm::classify(dwRclList & inList)
+QStringList dwLdaGm::classify(const dwRclList & inList)
 {
     QStringList outList;
 
@@ -518,7 +519,7 @@ QStringList dwLdaGm::classify(dwRclList & inList)
 }
 
 // Build an HTML table with predicted class per specimen.
-QString dwLdaGm::classifyTab(dwRclList & inList)
+QString dwLdaGm::classifyTab(const dwRclList & inList)
 {
     QString outTable;
     if(cf.rows() == 0)
@@ -563,7 +564,7 @@ QString dwLdaGm::classifyTab(dwRclList & inList)
 }
 
 // Calculate Mahalanobis distances from each specimen to each class mean.
-dwDataSet dwLdaGm::cvaMD(dwRclList & inList)
+dwDataSet dwLdaGm::cvaMD(const dwRclList & inList)
 {
     dwDataSet outDataSet;
 
@@ -624,7 +625,7 @@ dwDataSet dwLdaGm::cvaMD(dwRclList & inList)
     return outDataSet;
 }
 
-dwDataSet dwLdaGm::cvaProb(dwRclList & inList)
+dwDataSet dwLdaGm::cvaProb(const dwRclList & inList)
 {
     dwDataSet outDataSet;
 
@@ -692,9 +693,14 @@ dwDataSet dwLdaGm::cvaProb(dwRclList & inList)
     return outDataSet;
 }
 
-dwDataSet dwLdaGm::cvaDistProb(dwRclList & inList)
+dwDataSet dwLdaGm::cvaDistProb(const dwRclList & inList)
 {
     dwDataSet outDataSet;
+    if(cvDist.rows() < cvMeans.rows() || cvDist.columns() < 2)
+    {
+        error = QObject::tr("CVA distance statistics are missing or incomplete.");
+        return outDataSet;
+    }
 
     std::vector< QString > outHeader;
     for(unsigned i=0; i<cvCovVec.size(); ++i)
@@ -735,7 +741,7 @@ dwDataSet dwLdaGm::cvaDistProb(dwRclList & inList)
     return outDataSet;
 }
 
-dwDataSet dwLdaGm::cvaScores(dwRclList & inList)
+dwDataSet dwLdaGm::cvaScores(const dwRclList & inList)
 {
     dwDataSet outDataSet;
 
@@ -763,7 +769,7 @@ dwDataSet dwLdaGm::cvaScores(dwRclList & inList)
     return outDataSet;
 }
 
-dwDataSet dwLdaGm::ldaScores(dwRclList & inList)
+dwDataSet dwLdaGm::ldaScores(const dwRclList & inList)
 {
     dwDataSet outDataSet;
 
@@ -792,8 +798,19 @@ dwDataSet dwLdaGm::ldaScores(dwRclList & inList)
 }
 
 // cvX/cvY are 1-based CV indices used for X and Y axes.
-QImage dwLdaGm::cvaDiagram(dwRclList & inList,  unsigned cvX, unsigned cvY)
+QImage dwLdaGm::cvaDiagram(const dwRclList & inList,  unsigned cvX, unsigned cvY)
 {
+    if(cvCovVec.empty() || cvMeans.rows() == 0)
+    {
+        error = QObject::tr("CVA diagram requires class means and covariance matrices.");
+        return QImage();
+    }
+    if(cvCovVec.size() < static_cast<unsigned>(cvMeans.rows()))
+    {
+        error = QObject::tr("Number of covariance matrices is smaller than number of classes.");
+        return QImage();
+    }
+
     // All covariance matrices are expected to have the same size.
     unsigned maxSize = cvCovVec.at(0).size();
     if(cvX == cvY || cvX > maxSize || cvY > maxSize)
@@ -856,7 +873,7 @@ QImage dwLdaGm::cvaDiagram(dwRclList & inList,  unsigned cvX, unsigned cvY)
         double angle = 180.0*angleRad/3.14159265359;
 
         // Calculate minor/major axis lengths.
-        double chisquare_val = 2.4477;
+        double chisquare_val = kCvaEllipseChiSquare;
         halfmajoraxis[i]=chisquare_val*sqrt(eigenvalues.at<double>(0));
         halfminoraxis[i]=chisquare_val*sqrt(eigenvalues.at<double>(1));
 
@@ -901,6 +918,11 @@ QImage dwLdaGm::cvaDiagram(dwRclList & inList,  unsigned cvX, unsigned cvY)
         sizeMax = sizeX;
     else
         sizeMax = sizeY;
+    if(sizeMax <= 0.0)
+    {
+        error = QObject::tr("CVA diagram range is empty.");
+        return QImage();
+    }
 
     double tickSize = 0.0125*sizeMax;
     double tickDistance = sizeMax/10.0;
@@ -1076,7 +1098,7 @@ QImage dwLdaGm::cvaDiagram(dwRclList & inList,  unsigned cvX, unsigned cvY)
     }
     QRectF sceneFrame(QPointF(minX, minY), QPointF(maxX, maxY));
     scene.addRect(sceneFrame, pen);
-    int wdh = 400;
+    int wdh = kDiagramWidth;
     int hgt = wdh*(maxY-minY)/(maxX-minX);
     QRectF target(QPointF(0, 0), QPointF(wdh, hgt));
 
@@ -1087,7 +1109,7 @@ QImage dwLdaGm::cvaDiagram(dwRclList & inList,  unsigned cvX, unsigned cvY)
 
     return img.mirrored();
 }
-dwDataSet dwLdaGm::confusionMat(dwDataSet inData, int idSize)
+dwDataSet dwLdaGm::confusionMat(const dwDataSet & inData, int idSize)
 {
     std::vector< std::vector< int > > outTab;
     for(unsigned i = 0; i < clasName.size(); ++i)
@@ -1159,7 +1181,7 @@ dwDataSet dwLdaGm::confusionMat(dwDataSet inData, int idSize)
     return outData;
 }
 
-dwDataSet dwLdaGm::confusionMatLoo(dwDataSet inData, int idSize)
+dwDataSet dwLdaGm::confusionMatLoo(const dwDataSet & inData, int idSize)
 {
     dwLdaGm original = *this;
     const std::vector< QString > &originalClasName = original.clasName;
@@ -1243,9 +1265,10 @@ dwDataSet dwLdaGm::confusionMatLoo(dwDataSet inData, int idSize)
 }
 
 // Calculate Mahalanobis distance between specimen and class mean.
-double dwLdaGm::mahDist(dwData inData, dwData inMean, dwDataSet inCov)
+double dwLdaGm::mahDist(const dwData & inData, const dwData & inMean, const dwDataSet & inCov)
 {
-    dwData scores = cvCoe.CvaScores(inData);
+    dwData alignedData = inData;
+    dwData scores = cvCoe.CvaScores(alignedData);
     Mat scoresMat = scores.toCvMatDouble();
 
     Mat meanMat = inMean.toCvMatDouble();
@@ -1287,6 +1310,6 @@ double dwLdaGm::cdfProb(double inVal) const
 
     const double absoluteVal = std::abs(inVal);
     const double positiveProb =
-            0.5*(1.0+sqrt(1.0-exp(-0.626657069*absoluteVal*absoluteVal)));
+            0.5*(1.0+sqrt(1.0-exp(-kNormalCdfApproxCoeff*absoluteVal*absoluteVal)));
     return inVal < 0.0 ? 1.0-positiveProb : positiveProb;
 }
