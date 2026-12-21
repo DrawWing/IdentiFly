@@ -77,6 +77,7 @@ private:
     void extractLdaData(QDomElement & inElement);
     void extractRename(QDomElement & inElement);
     dwDataSet extractMatrix(QDomElement inElement);
+    void reset();
 };
 
 #endif // DWLDAGM_H

@@ -77,6 +77,7 @@ int effectiveEigenvalueDimension(const cv::Mat & eigenvalues)
 
 dwLdaGm::dwLdaGm()
 {
+    reset();
 }
 
 dwLdaGm::dwLdaGm(QDomDocument xmlDoc)
@@ -86,6 +87,8 @@ dwLdaGm::dwLdaGm(QDomDocument xmlDoc)
 
 void dwLdaGm::fromXml(QDomDocument XmlDoc)
 {
+    reset();
+
     QString elementName = "identifly";
     QDomElement docElement = XmlDoc.namedItem(elementName).toElement();
     if ( docElement.isNull() )
@@ -307,6 +310,25 @@ QString dwLdaGm::getError() const
 QString dwLdaGm::getPrototype() const
 {
     return prototypeFile;
+}
+
+void dwLdaGm::reset()
+{
+    reference.clear();
+    cf = dwDataSet();
+    constants.clear();
+    error.clear();
+    cvMeans = dwDataSet();
+    rawMeans = dwDataSet();
+    cvCovVec.clear();
+    cvCoe = dwDataSet();
+    cvDist = dwDataSet();
+    cvProb = dwDataSet();
+    prototypeFile.clear();
+    clasName.clear();
+    renameShort.clear();
+    renameLong.clear();
+    version = 0.0;
 }
 
 unsigned dwLdaGm::getReferenceSize() const
@@ -1148,10 +1170,13 @@ dwDataSet dwLdaGm::confusionMat(dwDataSet inData, int idSize)
 
 dwDataSet dwLdaGm::confusionMatLoo(dwDataSet inData, int idSize)
 {
+    dwLdaGm original = *this;
+    const std::vector< QString > &originalClasName = original.clasName;
+
     std::vector< std::vector< int > > outTab;
-    for(unsigned i = 0; i < clasName.size(); ++i)
+    for(unsigned i = 0; i < originalClasName.size(); ++i)
     {
-        std::vector< int > outRow(clasName.size(),0);
+        std::vector< int > outRow(originalClasName.size(),0);
         outTab.push_back(outRow);
     }
 
@@ -1168,9 +1193,9 @@ dwDataSet dwLdaGm::confusionMatLoo(dwDataSet inData, int idSize)
         inClas.truncate(idSize);
 
         int inClasIndex = -1; // with qstringlist would be better
-        for(unsigned j = 0; j < clasName.size(); ++j)
+        for(unsigned j = 0; j < originalClasName.size(); ++j)
         {
-            if(clasName[j]==inClas)
+            if(originalClasName[j]==inClas)
             {
                 inClasIndex = j;
                 break;
@@ -1180,25 +1205,26 @@ dwDataSet dwLdaGm::confusionMatLoo(dwDataSet inData, int idSize)
             continue; //no class in classification data
         // classify the row
         int theClas = classifyCv(theRow);
-        ++outTab[inClasIndex][theClas];
+        if(theClas >= 0 && (unsigned)theClas < originalClasName.size())
+            ++outTab[inClasIndex][theClas];
     }
 
-    std::vector< QString > outHeader = clasName;
+    std::vector< QString > outHeader = originalClasName;
     outHeader.push_back("total");
     outHeader.push_back("correct");
 
     dwDataSet outData;
     outData.setHeader(outHeader);
 
-    std::vector< int > colTotal(clasName.size(),0);
+    std::vector< int > colTotal(originalClasName.size(),0);
     int total = 0;
     int correct = 0;
-    for(unsigned i = 0; i < clasName.size(); ++i)
+    for(unsigned i = 0; i < originalClasName.size(); ++i)
     {
         dwData outRow;
-        outRow.setId(clasName[i]);
+        outRow.setId(originalClasName[i]);
         int rowTotal = 0;
-        for(unsigned j = 0; j < clasName.size(); ++j)
+        for(unsigned j = 0; j < originalClasName.size(); ++j)
         {
             outRow.push_back(outTab[i][j]);
             rowTotal += outTab[i][j];
@@ -1213,7 +1239,7 @@ dwDataSet dwLdaGm::confusionMatLoo(dwDataSet inData, int idSize)
     }
     dwData outRow;
     outRow.setId("total");
-    for(unsigned j = 0; j < clasName.size(); ++j)
+    for(unsigned j = 0; j < originalClasName.size(); ++j)
     {
         outRow.push_back(colTotal[j]);
     }
@@ -1221,6 +1247,8 @@ dwDataSet dwLdaGm::confusionMatLoo(dwDataSet inData, int idSize)
     double rowCorrect = (double)correct/(double)total;
     outRow.push_back(rowCorrect);
     outData.push_back(outRow);
+
+    *this = original;
     return outData;
 }
 
