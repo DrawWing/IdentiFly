@@ -331,6 +331,36 @@ void dwLdaGm::reset()
     version = 0.0;
 }
 
+bool dwLdaGm::alignToReference(dwRCoordList & inList)
+{
+    const unsigned refSize = reference.size();
+    if(refSize == 0)
+    {
+        error = QObject::tr("Reference landmarks are missing.");
+        return false;
+    }
+
+    if(inList.size() < refSize)
+    {
+        error = QObject::tr("Number of landmarks smaller than %1.").arg(refSize);
+        return false;
+    }
+
+    if(!inList.setValidSize(refSize))
+    {
+        error = QObject::tr("Cannot match input landmarks to reference size %1.").arg(refSize);
+        return false;
+    }
+
+    if(inList.superimpose(reference) < 0.0)
+    {
+        error = QObject::tr("Cannot superimpose landmarks on reference.");
+        return false;
+    }
+
+    return true;
+}
+
 unsigned dwLdaGm::getReferenceSize() const
 {
     return reference.size();
@@ -573,7 +603,8 @@ dwDataSet dwLdaGm::cvaMD(dwRclList & inList)
     for( unsigned i = 0; i < inVec.size(); ++i)
     {
         dwRCoordList theList = inVec[i];
-        theList.superimpose(reference);
+        if(!alignToReference(theList))
+            return outDataSet;
         dwData inData;
         inData.fromRCoordList(theList);
 
@@ -635,7 +666,8 @@ dwDataSet dwLdaGm::cvaProb(dwRclList & inList)
     for( unsigned i = 0; i < inVec.size(); ++i)
     {
         dwRCoordList theList = inVec[i];
-        theList.superimpose(reference);
+        if(!alignToReference(theList))
+            return outDataSet;
         dwData inData;
         inData.fromRCoordList(theList);
         dwData scores = cvCoe.CvaScores(inData);
@@ -702,7 +734,8 @@ dwDataSet dwLdaGm::cvaDistProb(dwRclList & inList)
     for( unsigned i = 0; i < inVec.size(); ++i)
     {
         dwRCoordList theList = inVec[i];
-        theList.superimpose(reference);
+        if(!alignToReference(theList))
+            return outDataSet;
         dwData inData;
         inData.fromRCoordList(theList);
 
@@ -744,7 +777,8 @@ dwDataSet dwLdaGm::cvaScores(dwRclList & inList)
     for( unsigned i = 0; i < inVec.size(); ++i)
     {
         dwRCoordList theList = inVec[i];
-        theList.superimpose(reference);
+        if(!alignToReference(theList))
+            return outDataSet;
         dwData inData;
         inData.fromRCoordList(theList);
 
@@ -771,7 +805,8 @@ dwDataSet dwLdaGm::ldaScores(dwRclList & inList)
     for( unsigned i = 0; i < inVec.size(); ++i)
     {
         dwRCoordList theList = inVec[i];
-        theList.superimpose(reference);
+        if(!alignToReference(theList))
+            return outDataSet;
         dwData inData;
         inData.fromRCoordList(theList);
 
@@ -1054,7 +1089,8 @@ QImage dwLdaGm::cvaDiagram(dwRclList & inList,  unsigned cvX, unsigned cvY)
     for( unsigned i = 0; i < inVec.size(); ++i)
     {
         dwRCoordList theList = inVec[i];
-        theList.superimpose(reference);
+        if(!alignToReference(theList))
+            return QImage();
         dwData inData;
         inData.fromRCoordList(theList);
 
@@ -1124,7 +1160,8 @@ dwDataSet dwLdaGm::confusionMat(dwDataSet inData, int idSize)
             continue; //no class in classification data
         // classify the row
         int theClas = classifyCv(theRow);
-        ++outTab[inClasIndex][theClas];
+        if(theClas >= 0 && (unsigned)theClas < clasName.size())
+            ++outTab[inClasIndex][theClas];
     }
 
     std::vector< QString > outHeader = clasName;

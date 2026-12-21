@@ -76,6 +76,7 @@ private:
     void extractRename(QDomElement & inElement);
     dwDataSet extractMatrix(QDomElement inElement);
     void reset();
+    bool alignToReference(dwRCoordList & inList);
 };
 
 #endif // DWLDAGM_H
