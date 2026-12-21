@@ -347,7 +347,7 @@ bool dwLdaGm::isSane()
         return false;
     }
 
-    unsigned cvNumber = cvMeans.rows();
+    unsigned cvNumber = cvMeans.columns();
     if(cvCoe.rows() != cvNumber)
     {
         error+="Number of canonical variates error.";
