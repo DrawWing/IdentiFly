@@ -2403,8 +2403,10 @@ void MainWindow::protoUpdate()
 
     dwLdaGm lda(XmlDoc);
     QString ldaError = lda.getError();
-    if(ldaError != "")
+    if(ldaError != "" || !lda.isSane())
     {
+        if(ldaError == "")
+            ldaError = lda.getError();
         QMessageBox::warning(this, tr("Warning"), ldaError);
         protoDefault();
         return;
@@ -2485,8 +2487,10 @@ void MainWindow::protoLoad()
 
     dwLdaGm lda(XmlDoc);
     QString ldaError = lda.getError();
-    if(ldaError != "")
+    if(ldaError != "" || !lda.isSane())
     {
+        if(ldaError == "")
+            ldaError = lda.getError();
         QMessageBox::warning(this, tr("Warning"), ldaError);
         return;
     }
@@ -3157,8 +3161,10 @@ void MainWindow::idFile()
         return;
     dwLdaGm lda(XmlDoc);
     QString ldaError = lda.getError();
-    if(ldaError != "")
+    if(ldaError != "" || !lda.isSane())
     {
+        if(ldaError == "")
+            ldaError = lda.getError();
         QMessageBox::warning(this, tr("Warning"), ldaError);
         return;
     }
@@ -3191,8 +3197,10 @@ void MainWindow::id()
 
     dwLdaGm lda(XmlDoc);
     QString ldaError = lda.getError();
-    if(ldaError != "")
+    if(ldaError != "" || !lda.isSane())
     {
+        if(ldaError == "")
+            ldaError = lda.getError();
         QMessageBox::warning(this, tr("Warning"), ldaError);
         return;
     }
@@ -3273,8 +3281,10 @@ void MainWindow::idDir()
 
     dwLdaGm lda(XmlDoc);
     QString ldaError = lda.getError();
-    if(ldaError != "")
+    if(ldaError != "" || !lda.isSane())
     {
+        if(ldaError == "")
+            ldaError = lda.getError();
         QMessageBox::warning(this, tr("Warning"), ldaError);
         return;
     }
@@ -3340,8 +3350,10 @@ void MainWindow::idDirAll()
 
     dwLdaGm lda(XmlDoc);
     QString ldaError = lda.getError();
-    if(ldaError != "")
+    if(ldaError != "" || !lda.isSane())
     {
+        if(ldaError == "")
+            ldaError = lda.getError();
         QMessageBox::warning(this, tr("Warning"), ldaError);
         return;
     }
@@ -3391,8 +3403,10 @@ void MainWindow::idDirDir()
 
     dwLdaGm lda(XmlDoc);
     QString ldaError = lda.getError();
-    if(ldaError != "")
+    if(ldaError != "" || !lda.isSane())
     {
+        if(ldaError == "")
+            ldaError = lda.getError();
         QMessageBox::warning(this, tr("Warning"), ldaError);
         return;
     }
@@ -3455,8 +3469,10 @@ void MainWindow::idData()
 
     dwLdaGm lda(XmlDoc);
     QString ldaError = lda.getError();
-    if(ldaError != "")
+    if(ldaError != "" || !lda.isSane())
     {
+        if(ldaError == "")
+            ldaError = lda.getError();
         QMessageBox::warning(this, tr("Warning"), ldaError);
         return;
     }

@@ -20,7 +20,6 @@
 #include "dwChisqr.h"
 
 #include <QGraphicsScene>
-//#include <QSvgGenerator>
 
 #include <algorithm>
 #include <cmath>
@@ -101,15 +100,13 @@ void dwLdaGm::fromXml(QDomDocument XmlDoc)
 
     QDomElement ldaGmElement;
     QDomElement cvaElement;
-    QDomElement renameElement;
-
     QDomNodeList docElemList = docElement.childNodes();
     for(int i = 0; i < docElemList.size(); ++i)
     {
         QDomNode aNode = docElemList.at(i);
         QDomElement anElement = aNode.toElement();
         if(anElement.isNull())
-            continue; // report error?
+            continue;
         if(anElement.tagName() == "lda_gm")
         {
             ldaGmElement = anElement;
@@ -125,10 +122,6 @@ void dwLdaGm::fromXml(QDomDocument XmlDoc)
         else if(anElement.tagName() == "prototype")
         {
             prototypeFile = anElement.attribute("file").simplified();
-//            if(version > 1.0)
-//                prototypeFile = anElement.text().simplified();
-//            else
-//                prototypeFile = anElement.attribute("file").simplified();
         }
         else if(anElement.tagName() == "rename")
         {
@@ -152,13 +145,11 @@ void dwLdaGm::renameInData()
     if(renameShort.size() == 0)
         return;
 
-    // cvMeans
     if(cvMeans.size() != 0)
     {
         cvMeans.rename(renameShort, renameLong);
-        clasName = cvMeans.getRowNames(); // there is one in extractCvData
+        clasName = cvMeans.getRowNames();
     }
-    // cvCovVec
     for( unsigned i = 0; i < cvCovVec.size(); ++i )
     {
         dwDataSet theDataSet = cvCovVec[i];
@@ -176,11 +167,11 @@ void dwLdaGm::extractLdaGmData(QDomElement & ldaGmElement)
         QDomNode aNode = ldaElemList.at(i);
         QDomElement anElement = aNode.toElement();
         if(anElement.isNull())
-            continue; // report error?
+            continue;
         if(anElement.attribute("id") == "reference")
         {
             dwDataSet refData = extractMatrix(anElement);
-            if ( (refData.columns() & 1) == 1 ) //is size odd
+            if ( (refData.columns() & 1) == 1 )
                 error = "Reference data size need to be even number.";
             reference = refData.at(0).toRCoordList();
         }else if(anElement.attribute("id") == "classification_functions")
@@ -197,11 +188,11 @@ void dwLdaGm::extractCvaData(QDomElement & cvaElement)
         QDomNode aNode = cvaElemList.at(i);
         QDomElement anElement = aNode.toElement();
         if(anElement.isNull())
-            continue; // report error?
+            continue;
         if(anElement.attribute("id") == "reference")
         {
             dwDataSet refData = extractMatrix(anElement);
-            if ( (refData.columns() & 1) == 1 ) //is size odd
+            if ( (refData.columns() & 1) == 1 )
                 error = "Reference data size need to be even number.";
             reference = refData.at(0).toRCoordList();
         }else if(anElement.attribute("id") == "coefficients")
@@ -210,7 +201,7 @@ void dwLdaGm::extractCvaData(QDomElement & cvaElement)
         }else if(anElement.attribute("id") == "means")
         {
             cvMeans = extractMatrix(anElement);
-            clasName = cvMeans.getRowNames(); // there is one in renameInData
+            clasName = cvMeans.getRowNames();
         }else if(anElement.tagName() == "covariances")
         {
             QDomNode classNode = anElement.firstChild();
@@ -236,13 +227,12 @@ void dwLdaGm::extractLdaData(QDomElement & inElement)
         QDomNode aNode = cvaElemList.at(i);
         QDomElement anElement = aNode.toElement();
         if(anElement.isNull())
-            continue; // report error?
+            continue;
         if(anElement.attribute("id") == "reference")
         {
             dwDataSet refData = extractMatrix(anElement);
-            if ( (refData.columns() & 1) == 1 ) //is size odd
+            if ( (refData.columns() & 1) == 1 )
                 error = "Reference data size need to be even number.";
-            //        error = QObject::tr("Reference data size need to be even number.");
             reference = refData.at(0).toRCoordList();
         }else if(anElement.attribute("id") == "coefficients")
         {
@@ -264,7 +254,7 @@ void dwLdaGm::extractLdaData(QDomElement & inElement)
             }
         }
     }
-    // convert group means from raw to cv
+    // Convert group means from raw coordinates to CV scores.
     dwRclList rawMeansRcl = rawMeans.toRclList();
     cvMeans = cvaScores(rawMeansRcl);
     clasName = cvMeans.getRowNames();
@@ -316,14 +306,12 @@ void dwLdaGm::reset()
 {
     reference.clear();
     cf = dwDataSet();
-    constants.clear();
     error.clear();
     cvMeans = dwDataSet();
     rawMeans = dwDataSet();
     cvCovVec.clear();
     cvCoe = dwDataSet();
     cvDist = dwDataSet();
-    cvProb = dwDataSet();
     prototypeFile.clear();
     clasName.clear();
     renameShort.clear();
@@ -368,28 +356,59 @@ unsigned dwLdaGm::getReferenceSize() const
 
 bool dwLdaGm::isSane()
 {
-    // fill the clasName
+    if(!error.isEmpty())
+        return false;
+
+    auto failSane = [this](const QString & msg) {
+        error = msg;
+        return false;
+    };
+
     clasName = cvMeans.getRowNames();
+    if(reference.size() == 0)
+    {
+        return failSane(QObject::tr("Reference landmarks are missing."));
+    }
+
+    if(cvMeans.rows() == 0 || cvMeans.columns() == 0)
+    {
+        return failSane(QObject::tr("CVA means matrix is missing or empty."));
+    }
+
+    if(cvCovVec.empty())
+    {
+        return failSane(QObject::tr("CVA covariance matrices are missing."));
+    }
+
+    if(cvCoe.rows() == 0 || cvCoe.columns() == 0)
+    {
+        return failSane(QObject::tr("CVA coefficients matrix is missing or empty."));
+    }
 
     if(clasName.size() != cvCovVec.size())
     {
-        error+="Number of covariance matices unequal number of classes.";
-        return false;
+        return failSane(QObject::tr("Number of covariance matrices (%1) differs from number of classes (%2).")
+                        .arg(cvCovVec.size())
+                        .arg(clasName.size()));
     }
 
     unsigned cvNumber = cvMeans.columns();
     if(cvCoe.rows() != cvNumber)
     {
-        error+="Number of canonical variates error.";
-        return false;
+        return failSane(QObject::tr("Number of canonical variates differs between means (%1) and coefficients (%2).")
+                        .arg(cvNumber)
+                        .arg(cvCoe.rows()));
     }
     for(unsigned i = 0; i < cvCovVec.size(); ++i)
     {
         if( cvCovVec[i].rows() != cvNumber ||
                 cvCovVec[i].columns() != cvNumber )
         {
-            error+="Number of canonical variates error.";
-            return false;
+            return failSane(QObject::tr("Covariance matrix %1 has invalid size (%2 x %3), expected %4 x %4.")
+                            .arg(i + 1)
+                            .arg(cvCovVec[i].rows())
+                            .arg(cvCovVec[i].columns())
+                            .arg(cvNumber));
         }
     }
     return true;
@@ -410,10 +429,10 @@ QString dwLdaGm::classify(dwRCoordList inList)
 {
     QString outStr;
 
-    if(cf.rows() == 0) // no classification functions
+    if(cf.rows() == 0)
         return outStr;
 
-    // Verify sizes of vectors
+    // Validate landmark count.
     unsigned refSize = reference.size();
     if(inList.list().size() < refSize)
     {
@@ -421,9 +440,10 @@ QString dwLdaGm::classify(dwRCoordList inList)
         return outStr;
     }
 
-    inList.setValidSize(refSize); // if inList is longer than refSize some points are not analysed
+    inList.setValidSize(refSize);
 
-    double procrustesD = inList.superimpose(reference); //align the inList to reference which is the first configuration
+    // Align input landmarks to reference before scoring.
+    double procrustesD = inList.superimpose(reference);
     double thdDistance = 100.0;
     if (procrustesD > thdDistance)
         qDebug() << "Large procrustes distance between reference and input: " << procrustesD;
@@ -441,7 +461,7 @@ QString dwLdaGm::classify(dwRCoordList inList)
             score += inList.list().at(i).dy() * curVec.at(vecI);
             ++vecI;
         }
-        score += curVec.at(vecI); //add constant
+        score += curVec.at(vecI);
         if(score > maxScore){
             maxScore = score;
             maxSpecies = species;
@@ -451,10 +471,10 @@ QString dwLdaGm::classify(dwRCoordList inList)
     return outStr;
 }
 
-// return class number
+// Returns class index or -1 on invalid input.
 int dwLdaGm::classifyCv(dwData inData)
 {
-    // Verify sizes of vectors
+    // Validate landmark count.
     dwRCoordList inList = inData.toRCoordList();
     unsigned refSize = reference.size();
     if(inList.size() < refSize)
@@ -462,9 +482,9 @@ int dwLdaGm::classifyCv(dwData inData)
         error = QObject::tr("Number of landmarks smaller than %1.").arg(refSize);
         return -1;
     }
-    inList.setValidSize(refSize); // if inList is longer than refSize some points are not analysed
+    inList.setValidSize(refSize);
 
-    inList.superimpose(reference); //align the inList to reference which is the first configuration
+    inList.superimpose(reference);
     inData.fromRCoordList(inList);
 
     dwData theMean = cvMeans.at(0);
@@ -476,49 +496,6 @@ int dwLdaGm::classifyCv(dwData inData)
         theCov = cvCovVec.at(species);
         double dist = mahDist(inData, theMean, theCov);
         if(dist < minDist){
-            minDist = dist;
-            maxSpecies = species;
-        }
-    }
-    return maxSpecies;
-}
-
-// return class number
-// classification based on euclidean distance
-int dwLdaGm::classifyCvDist(dwData inData)
-{
-    // Verify sizes of vectors
-    dwRCoordList inList = inData.toRCoordList();
-    unsigned refSize = reference.size();
-    if(inList.size() < refSize)
-    {
-        error = QObject::tr("Number of landmarks smaller than %1.").arg(refSize);
-        return -1;
-    }
-    inList.setValidSize(refSize); // if inList is longer than refSize some points are not analysed
-
-    inList.superimpose(reference); //align the inList to reference which is the first configuration
-    inData.fromRCoordList(inList);
-
-    dwData scores = cvCoe.CvaScores(inData);
-
-    dwData theMean = cvMeans.at(0);
-    dwData distData = cvDist.at(0);
-    double eDist = scores.eDistance(theMean);
-    double z = (distData.at(0)-eDist)/distData.at(1); // (dist-meanDist)/sd
-    double minDist = cdfProb(z);
-    if(distData.at(0) < eDist)
-        minDist = 1.0-minDist;
-    int maxSpecies = 0;
-    for(unsigned species = 1; species < cvMeans.rows(); ++species){
-        theMean = cvMeans.at(species);
-        dwData distData = cvDist.at(species);
-        double eDist = scores.eDistance(theMean);
-        double z = (distData.at(0)-eDist)/distData.at(1); // (dist-meanDist)/sd
-        double dist = cdfProb(z);
-        if(distData.at(0) < eDist)
-            dist = 1.0-dist;
-        if(dist > minDist){
             minDist = dist;
             maxSpecies = species;
         }
@@ -540,7 +517,7 @@ QStringList dwLdaGm::classify(dwRclList & inList)
     return outList;
 }
 
-// Calculate Mahalanobis distance between inList and all means
+// Build an HTML table with predicted class per specimen.
 QString dwLdaGm::classifyTab(dwRclList & inList)
 {
     QString outTable;
@@ -585,7 +562,7 @@ QString dwLdaGm::classifyTab(dwRclList & inList)
     return outTable;
 }
 
-// calculte Mahalanobis distances between inList and to means of classes
+// Calculate Mahalanobis distances from each specimen to each class mean.
 dwDataSet dwLdaGm::cvaMD(dwRclList & inList)
 {
     dwDataSet outDataSet;
@@ -618,13 +595,11 @@ dwDataSet dwLdaGm::cvaMD(dwRclList & inList)
             Mat mean1Mat = cvMeans.at(i).toCvMatDouble();
             Mat covmat = cvCovVec.at(i).toCvMatDouble();
 
-            // eigenvalue docomposition
+            // Eigenvalue decomposition.
             // PCA of CVA scores
             cv::Mat E, V; // E - eigenvalues, V - coefficients
             cv::eigen(covmat,E,V);
-            // convert eigenvalues vector to cov matrix
-            // diagonal is from eigenvalues the rest is 0
-            // remove pc with negative eigenvalues
+            // Build diagonal covariance in PCA space and drop non-positive eigenvalues.
             int validDim = effectiveEigenvalueDimension(E);
             cv::Mat A = Mat::zeros( validDim, validDim, CV_64FC1);
             for(int i = 0; i < validDim; ++i)
@@ -680,11 +655,11 @@ dwDataSet dwLdaGm::cvaProb(dwRclList & inList)
             Mat mean1Mat = cvMeans.at(i).toCvMatDouble();
             Mat covmat = cvCovVec.at(i).toCvMatDouble();
 
-            // eigenvalue docomposition
+            // Eigenvalue decomposition.
             // PCA of CVA scores
             cv::Mat E, V; // E - eigenvalues, V - coefficients
             cv::eigen(covmat,E,V);
-            // remove pc with negative eigenvalues
+            // Remove PCs with non-positive eigenvalues.
             int validDim = effectiveEigenvalueDimension(E);
             cv::Mat A = Mat::zeros( validDim, validDim, CV_64FC1);
             for(int i = 0; i < validDim; ++i)
@@ -749,7 +724,7 @@ dwDataSet dwLdaGm::cvaDistProb(dwRclList & inList)
             dwData theMean = cvMeans.at(i);
             dwData distData = cvDist.at(i);
             double eDist = scores.eDistance(theMean);
-            double z = (distData.at(0)-eDist)/distData.at(1); // (dist-meanDist)/sd
+            double z = (distData.at(0)-eDist)/distData.at(1); // (dist - meanDist) / sd
             double probability = cdfProb(z);
             if(distData.at(0) < eDist)
                 probability = 1.0-probability;
@@ -816,54 +791,52 @@ dwDataSet dwLdaGm::ldaScores(dwRclList & inList)
     return outDataSet;
 }
 
-// cvX and cvY represent number of CV for x and y asis respectively
+// cvX/cvY are 1-based CV indices used for X and Y axes.
 QImage dwLdaGm::cvaDiagram(dwRclList & inList,  unsigned cvX, unsigned cvY)
 {
-//    unsigned cvX = 0; // cv for x axis -1
-//    unsigned cvY = 1; // cv for Y axis -1
-    // assume the sime size of all covariance matrices
+    // All covariance matrices are expected to have the same size.
     unsigned maxSize = cvCovVec.at(0).size();
     if(cvX == cvY || cvX > maxSize || cvY > maxSize)
         return QImage();
 
-    --cvX; // index starts from 0
-    --cvY; // index starts from 0
+    --cvX;
+    --cvY;
 
     QGraphicsScene scene;
     QPen pen;
     pen.setWidth(1);
-    pen.setCosmetic(true); //do not change width after transformations
+    pen.setCosmetic(true);
     pen.setColor(Qt::black);
     QBrush brush(Qt::black);
 
     std::vector< QColor > color;
-    color.push_back(Qt::black);  //1
+    color.push_back(Qt::black);
     color.push_back(Qt::blue);
     color.push_back(Qt::red);
     color.push_back(Qt::green);
-    color.push_back(Qt::darkRed);//5
+    color.push_back(Qt::darkRed);
     color.push_back(Qt::darkGreen);
     color.push_back(Qt::darkBlue);
     color.push_back(Qt::cyan);
     color.push_back(Qt::darkCyan);
-    color.push_back(Qt::magenta); //10
+    color.push_back(Qt::magenta);
     color.push_back(Qt::darkMagenta);
     color.push_back(Qt::yellow);
     color.push_back(Qt::darkYellow);
     color.push_back(Qt::gray);
-    color.push_back(Qt::darkGray); //15
+    color.push_back(Qt::darkGray);
     color.push_back(Qt::lightGray);
 
-    //calculate ellipse size
+    // Calculate ellipse sizes from class covariance matrices.
     Mat meansMat = cvMeans.toCvMatDouble();
     int cvSize = meansMat.rows;
-    std::vector< double > halfmajoraxis(cvSize, 0.0); ///???????
+    std::vector< double > halfmajoraxis(cvSize, 0.0);
     std::vector< double > halfminoraxis(cvSize, 0.0);
     std::vector< QPointF > mean(cvSize);
 
     for(int i=0; i<cvSize; ++i)
     {
-        cv::Mat covmat(2,2,CV_64FC1); // create 2x2 covariance matrix for desplayed cvs
+        cv::Mat covmat(2,2,CV_64FC1); // 2x2 covariance for displayed CV axes
         dwDataSet covDataSet = cvCovVec.at(i);
         covmat.at< double >(0,0) = covDataSet.valueXY(cvX,cvX);
         covmat.at< double >(0,1) = covDataSet.valueXY(cvX,cvY);
@@ -872,32 +845,31 @@ QImage dwLdaGm::cvaDiagram(dwRclList & inList,  unsigned cvX, unsigned cvY)
 
         QPointF theMean( meansMat.at < double >(i,cvX) , meansMat.at < double >(i,cvY));
         mean[i] = theMean;
-        //    getErrorEllipse(double chisquare_val, QPointF mean, cv::Mat covmat){
-        //Get the eigenvalues and eigenvectors
+        // Get eigenvalues and eigenvectors.
         cv::Mat eigenvalues, eigenvectors;
         cv::eigen(covmat, eigenvalues, eigenvectors);
 
-        //Calculate the angle between the largest eigenvector and the x-axis
+        // Angle between the largest eigenvector and x-axis.
         double angleRad = atan2(eigenvectors.at<double>(0,cvY), eigenvectors.at<double>(0,cvX));
 
-        //Convert to from radians to degrees
+        // Convert radians to degrees.
         double angle = 180.0*angleRad/3.14159265359;
 
-        //Calculate the size of the minor and major axes
+        // Calculate minor/major axis lengths.
         double chisquare_val = 2.4477;
         halfmajoraxis[i]=chisquare_val*sqrt(eigenvalues.at<double>(0));
         halfminoraxis[i]=chisquare_val*sqrt(eigenvalues.at<double>(1));
 
-        pen.setColor(color[i % 15]);  //modulo - reminder of division
+        pen.setColor(color[i % 15]);
         QPointF topLeft(-halfmajoraxis[i], halfminoraxis[i]);
         QPointF bottomRight(halfmajoraxis[i], -halfminoraxis[i]);
         QRectF rect(topLeft, bottomRight);
-        QGraphicsEllipseItem * elipseItem = scene.addEllipse(rect, pen);
-        elipseItem->setRotation(angle); //The -angle is used because OpenCV ang Qt rotations is clockwise instead of anti-clockwise
-        elipseItem->setPos(mean[i]);
+        QGraphicsEllipseItem * ellipseItem = scene.addEllipse(rect, pen);
+        ellipseItem->setRotation(angle);
+        ellipseItem->setPos(mean[i]);
     }
 
-    // get size range of the elipses
+    // Get bounding range of ellipses.
     double minX = mean[0].x() - halfmajoraxis[0];
     double maxX = mean[0].x() + halfmajoraxis[0];
     double minY = mean[0].y() - halfmajoraxis[0];
@@ -945,11 +917,11 @@ QImage dwLdaGm::cvaDiagram(dwRclList & inList,  unsigned cvX, unsigned cvY)
         if(theFactor>tickDistance)
             break;
     }
-    int precission = 0;
+    int precision = 0;
     if(theFactor > 1.0)
-        precission = 0;
+        precision = 0;
     else
-        precission = -log(theFactor)-1;
+        precision = -log(theFactor)-1;
 
     double txtScale = 0.0025*sizeMax;
     QTransform txtTransform(txtScale, 0.0, 0.0, 0.0, -txtScale, 0.0, 0.0, 0.0, 1.0);
@@ -962,7 +934,7 @@ QImage dwLdaGm::cvaDiagram(dwRclList & inList,  unsigned cvX, unsigned cvY)
         while(nextTick<maxX)
         {
             QString tickNum;
-            tickNum.setNum(nextTick,'f',precission);
+            tickNum.setNum(nextTick,'f',precision);
             QGraphicsSimpleTextItem * textItem = scene.addSimpleText(tickNum);
             textItem->setPos(nextTick, minY+6*tickSize);
             textItem->setBrush(brush);
@@ -979,7 +951,7 @@ QImage dwLdaGm::cvaDiagram(dwRclList & inList,  unsigned cvX, unsigned cvY)
         while(nextTick>minX)
         {
             QString tickNum;
-            tickNum.setNum(nextTick,'f',precission);
+            tickNum.setNum(nextTick,'f',precision);
             QGraphicsSimpleTextItem * textItem = scene.addSimpleText(tickNum);
             textItem->setPos(nextTick, minY+6*tickSize);
             textItem->setBrush(brush);
@@ -999,7 +971,7 @@ QImage dwLdaGm::cvaDiagram(dwRclList & inList,  unsigned cvX, unsigned cvY)
         while(nextTick<maxX)
         {
             QString tickNum;
-            tickNum.setNum(nextTick,'f',precission);
+            tickNum.setNum(nextTick,'f',precision);
             QGraphicsSimpleTextItem * textItem = scene.addSimpleText(tickNum);
             textItem->setPos(nextTick, minY+6*tickSize);
             textItem->setBrush(brush);
@@ -1019,7 +991,7 @@ QImage dwLdaGm::cvaDiagram(dwRclList & inList,  unsigned cvX, unsigned cvY)
         while(nextTick<maxY)
         {
             QString tickNum;
-            tickNum.setNum(nextTick,'f',precission);
+            tickNum.setNum(nextTick,'f',precision);
             QGraphicsSimpleTextItem * textItem = scene.addSimpleText(tickNum);
             textItem->setPos(minX+2*tickSize, nextTick);
             textItem->setBrush(brush);
@@ -1036,7 +1008,7 @@ QImage dwLdaGm::cvaDiagram(dwRclList & inList,  unsigned cvX, unsigned cvY)
         while(nextTick>minY)
         {
             QString tickNum;
-            tickNum.setNum(nextTick,'f',precission);
+            tickNum.setNum(nextTick,'f',precision);
             QGraphicsSimpleTextItem * textItem = scene.addSimpleText(tickNum);
             textItem->setPos(minX+2*tickSize, nextTick);
             textItem->setBrush(brush);
@@ -1056,7 +1028,7 @@ QImage dwLdaGm::cvaDiagram(dwRclList & inList,  unsigned cvX, unsigned cvY)
         while(nextTick<maxY)
         {
             QString tickNum;
-            tickNum.setNum(nextTick,'f',precission);
+            tickNum.setNum(nextTick,'f',precision);
             QGraphicsSimpleTextItem * textItem = scene.addSimpleText(tickNum);
             textItem->setPos(minX+2*tickSize, nextTick);
             textItem->setBrush(brush);
@@ -1070,21 +1042,19 @@ QImage dwLdaGm::cvaDiagram(dwRclList & inList,  unsigned cvX, unsigned cvY)
         }
     }
 
-    /// ellips names
+    // Ellipse labels.
     for(int i=0; i<cvSize; ++i)
     {
         QGraphicsSimpleTextItem * textItem = scene.addSimpleText(cvMeans.at(i).getId());
-        QBrush elipseBrush(color[i % 15]);
-        textItem->setBrush(elipseBrush);
+        QBrush ellipseBrush(color[i % 15]);
+        textItem->setBrush(ellipseBrush);
         textItem->setTransform(txtTransform);
 
         QRectF bound = textItem-> boundingRect();
-//        textItem->setPos(mean[i].x()-bound.width()*txtScale/2.0, mean[i].y());
         textItem->setPos(mean[i].x()-bound.width()*txtScale/2.0, mean[i].y()+bound.height()*txtScale/2.0);
-//        textItem->setPos(mean[i]);
     }
-    /// ellips names end
-/// points start
+
+    // Specimen points.
     std::vector< dwRCoordList > inVec = inList.list();
     for( unsigned i = 0; i < inVec.size(); ++i)
     {
@@ -1094,41 +1064,26 @@ QImage dwLdaGm::cvaDiagram(dwRclList & inList,  unsigned cvX, unsigned cvY)
         dwData inData;
         inData.fromRCoordList(theList);
 
-        //paint data points
+        // Paint specimen points.
         dwData scores = cvCoe.CvaScores(inData);
         double markerSize = 0.005*sizeMax;
-        if(scores.size() > cvY) //can be better checked
+        if(scores.size() > cvY)
         {
             QRectF marker(QPointF(-markerSize,-markerSize), QPointF(markerSize,markerSize));
             QGraphicsRectItem * markerItem = scene.addRect(marker, pen, brush);
             markerItem->setPos(scores.at(cvX), scores.at(cvY));
         }
     }
-/// points end
-
     QRectF sceneFrame(QPointF(minX, minY), QPointF(maxX, maxY));
     scene.addRect(sceneFrame, pen);
-    int wdh = 400; // width is fixed
-    int hgt = wdh*(maxY-minY)/(maxX-minX); //height is adjusted to width
+    int wdh = 400;
+    int hgt = wdh*(maxY-minY)/(maxX-minX);
     QRectF target(QPointF(0, 0), QPointF(wdh, hgt));
 
     QImage img(wdh, hgt, QImage::Format_ARGB32_Premultiplied);
     QPainter painter(&img);
     painter.setRenderHint(QPainter::Antialiasing, true);
     scene.render(&painter, target, sceneFrame);
-
-    ///
-//    QSvgGenerator generator;
-//    generator.setFileName("e:/wings/test/debug/diagramCVA.svg");
-//    generator.setSize(QSize(wdh, hgt));
-//    generator.setViewBox(QRect(0, 0, wdh, hgt));
-//    generator.setTitle("SVG Generated by IdentiFly"); //tr()removed
-//    generator.setDescription("SVG Generated by IdentiFly");
-//    QPainter painterSVG;
-//    painterSVG.begin(&generator);
-//    scene.render(&painterSVG, target, sceneFrame);
-//    painterSVG.end();
-    ///
 
     return img.mirrored();
 }
@@ -1147,7 +1102,7 @@ dwDataSet dwLdaGm::confusionMat(dwDataSet inData, int idSize)
         QString inClas = theRow.getId();
         inClas.truncate(idSize);
 
-        int inClasIndex = -1; // with qstringlist would be better
+        int inClasIndex = -1;
         for(unsigned j = 0; j < clasName.size(); ++j)
         {
             if(clasName[j]==inClas)
@@ -1157,8 +1112,7 @@ dwDataSet dwLdaGm::confusionMat(dwDataSet inData, int idSize)
             }
         }
         if(inClasIndex == -1)
-            continue; //no class in classification data
-        // classify the row
+            continue;
         int theClas = classifyCv(theRow);
         if(theClas >= 0 && (unsigned)theClas < clasName.size())
             ++outTab[inClasIndex][theClas];
@@ -1229,7 +1183,7 @@ dwDataSet dwLdaGm::confusionMatLoo(dwDataSet inData, int idSize)
         QString inClas = theRow.getId();
         inClas.truncate(idSize);
 
-        int inClasIndex = -1; // with qstringlist would be better
+        int inClasIndex = -1;
         for(unsigned j = 0; j < originalClasName.size(); ++j)
         {
             if(originalClasName[j]==inClas)
@@ -1239,8 +1193,7 @@ dwDataSet dwLdaGm::confusionMatLoo(dwDataSet inData, int idSize)
             }
         }
         if(inClasIndex == -1)
-            continue; //no class in classification data
-        // classify the row
+            continue;
         int theClas = classifyCv(theRow);
         if(theClas >= 0 && (unsigned)theClas < originalClasName.size())
             ++outTab[inClasIndex][theClas];
@@ -1289,7 +1242,7 @@ dwDataSet dwLdaGm::confusionMatLoo(dwDataSet inData, int idSize)
     return outData;
 }
 
-// calculate Mahalanobis distance between inData and class mean
+// Calculate Mahalanobis distance between specimen and class mean.
 double dwLdaGm::mahDist(dwData inData, dwData inMean, dwDataSet inCov)
 {
     dwData scores = cvCoe.CvaScores(inData);
@@ -1298,13 +1251,11 @@ double dwLdaGm::mahDist(dwData inData, dwData inMean, dwDataSet inCov)
     Mat meanMat = inMean.toCvMatDouble();
     Mat covmat = inCov.toCvMatDouble();
 
-    /// eigenvalue docomposition
-    /// PCA of CVA scores
+    // Eigenvalue decomposition.
+    // PCA of CVA scores
     cv::Mat E, V; // E - eigenvalues, V - coefficients
     cv::eigen(covmat,E,V);
-    // convert eigenvalues vector to cov matrix
-    // diagonal is from eigenvalues the rest is 0
-    // remove pc with negative eigenvalues
+    // Build diagonal covariance in PCA space and drop non-positive eigenvalues.
     int validDim = effectiveEigenvalueDimension(E);
     cv::Mat A = Mat::zeros( validDim, validDim, CV_64FC1);
     for(int i = 0; i < validDim; ++i)
@@ -1323,8 +1274,7 @@ double dwLdaGm::mahDist(dwData inData, dwData inMean, dwDataSet inCov)
     return theDist;
 }
 
-// approximation of the cdf = cumulative distribution function
-// of the standard normal distribution
+// Fast approximation of the standard normal CDF.
 double dwLdaGm::cdfProb(double inVal) const
 {
     if(std::isnan(inVal))
