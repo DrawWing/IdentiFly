@@ -48,8 +48,6 @@ public:
     dwDataSet cvaScores(dwRclList & inList);
     dwDataSet ldaScores(dwRclList & inList);
     QImage cvaDiagram(dwRclList & inList, unsigned cvX = 1, unsigned cvY = 2);
-//    void svm();
-//    void bayes();
     dwDataSet confusionMat(dwDataSet inData, int idSize);
     dwDataSet confusionMatLoo(dwDataSet inData, int idSize);
     double mahDist(dwData inData, dwData inMean, dwDataSet inCov);

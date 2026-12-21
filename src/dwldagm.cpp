@@ -250,7 +250,6 @@ void dwLdaGm::extractLdaData(QDomElement & inElement)
         }else if(anElement.attribute("id") == "means")
         {
             rawMeans = extractMatrix(anElement);
-            clasName = cvMeans.getRowNames(); // there is one in renameInData
         }else if(anElement.tagName() == "covariances")
         {
             QDomNode classNode = anElement.firstChild();
@@ -268,6 +267,7 @@ void dwLdaGm::extractLdaData(QDomElement & inElement)
     // convert group means from raw to cv
     dwRclList rawMeansRcl = rawMeans.toRclList();
     cvMeans = cvaScores(rawMeansRcl);
+    clasName = cvMeans.getRowNames();
 }
 
 void dwLdaGm::extractRename(QDomElement & inElement)
