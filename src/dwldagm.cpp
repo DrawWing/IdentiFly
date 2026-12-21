@@ -179,7 +179,6 @@ void dwLdaGm::extractLdaGmData(QDomElement & ldaGmElement)
             dwDataSet refData = extractMatrix(anElement);
             if ( (refData.columns() & 1) == 1 ) //is size odd
                 error = "Reference data size need to be even number.";
-    //        error = QObject::tr("Reference data size need to be even number.");
             reference = refData.at(0).toRCoordList();
         }else if(anElement.attribute("id") == "classification_functions")
         {
@@ -201,7 +200,6 @@ void dwLdaGm::extractCvaData(QDomElement & cvaElement)
             dwDataSet refData = extractMatrix(anElement);
             if ( (refData.columns() & 1) == 1 ) //is size odd
                 error = "Reference data size need to be even number.";
-            //        error = QObject::tr("Reference data size need to be even number.");
             reference = refData.at(0).toRCoordList();
         }else if(anElement.attribute("id") == "coefficients")
         {
@@ -320,10 +318,6 @@ bool dwLdaGm::isSane()
 {
     // fill the clasName
     clasName = cvMeans.getRowNames();
-//    unsigned clasNumber = clasName.size();
-    // can be with constant
-//    if(cf.columns() != 2*reference.size())
-//        error+="Size of reference and classification functions is not equal.";
 
     if(clasName.size() != cvCovVec.size())
     {
@@ -396,7 +390,6 @@ QString dwLdaGm::classify(dwRCoordList inList)
             ++vecI;
         }
         score += curVec.at(vecI); //add constant
-//        qDebug() << score;
         if(score > maxScore){
             maxScore = score;
             maxSpecies = species;
@@ -409,7 +402,6 @@ QString dwLdaGm::classify(dwRCoordList inList)
 // return class number
 int dwLdaGm::classifyCv(dwData inData)
 {
-//    QString outStr;
     // Verify sizes of vectors
     dwRCoordList inList = inData.toRCoordList();
     unsigned refSize = reference.size();
@@ -436,7 +428,6 @@ int dwLdaGm::classifyCv(dwData inData)
             maxSpecies = species;
         }
     }
-//    outStr = clasName[maxSpecies];
     return maxSpecies;
 }
 
@@ -625,22 +616,9 @@ dwDataSet dwLdaGm::cvaProb(dwRclList & inList)
         theList.superimpose(reference);
         dwData inData;
         inData.fromRCoordList(theList);
-// debug
-//        QString inStr = inData.toCsv(); //debug
-//        QFile file("e:/wings/test/debug/inData.txt");
-//        if (!file.open(QIODevice::WriteOnly)) {
-//            std::cerr << "Cannot open file for writing: "
-//                      << qPrintable(file.errorString()) << std::endl;
-//        }
-//        QTextStream out(&file);
-//        out << inStr;
-//        file.close();
-// debug
-
         dwData scores = cvCoe.CvaScores(inData);
         Mat scoresMat = scores.toCvMatDouble();
         dwData outData;
-//        dwData outDistData;
         QString theId = theList.getId();
         outData.setId(theId);
         for(unsigned i=0; i<cvCovVec.size(); ++i)
@@ -648,36 +626,10 @@ dwDataSet dwLdaGm::cvaProb(dwRclList & inList)
             Mat mean1Mat = cvMeans.at(i).toCvMatDouble();
             Mat covmat = cvCovVec.at(i).toCvMatDouble();
 
-//            // mahalanobis computed from CVA scores
-//            // problem with covmat inverse. It is not symetrical and sometimes MD is negative
-//            Mat icovar;
-//            invert(covmat, icovar, DECOMP_SVD);
-//            double mahDist = Mahalanobis(scoresMat, mean1Mat, icovar);
-//            dwChisqr chi;
-//            double probability = chi.probability(cvCoe.rows(), mahDist*mahDist);
-//            dwDataSet dicovar; //debug
-//            dicovar.fromCvMatDouble(icovar); //debug
-//            dwDataSet dmean1Mat; //debug
-//            dmean1Mat.fromCvMatDouble(mean1Mat); //debug
             // eigenvalue docomposition
             // PCA of CVA scores
             cv::Mat E, V; // E - eigenvalues, V - coefficients
             cv::eigen(covmat,E,V);
-            // convert eigenvalues vector to cov matrix
-            // diagonal is from eigenvalues the rest is 0
-//            // tak only dimensions with fixed fraction of total variance, taking non negative is much better
-//            int validDim = 2;
-//            double varSum = E.at< double >(0,0) + E.at< double >(0,1);
-//            for(int i = 2; i < E.rows; ++i)
-//            {
-//                if(E.at< double >(0,i) > varSum*0.01)
-//                {
-//                    varSum += E.at< double >(0,i);
-//                    ++validDim;
-//                }
-//                else
-//                    break;
-//            }
             // remove pc with negative eigenvalues
             int validDim = effectiveEigenvalueDimension(E);
             cv::Mat A = Mat::zeros( validDim, validDim, CV_64FC1);
@@ -704,31 +656,9 @@ dwDataSet dwLdaGm::cvaProb(dwRclList & inList)
                     probability = chi.probability(validDim, theDist*theDist);
             }
 
-//            cv::Mat A = Mat::zeros( E.rows, E.rows, CV_64FC1);
-//            for(int i = 0; i < E.rows; ++i)
-//            {
-//                if(E.at< double >(0,i) > 0.0)
-//                    A.at< double >(i,i) = E.at< double >(0,i);
-//                else
-//                    A.at< double >(i,i) = 0.0; // if variance negative set it to 0
-//            }
-//            cv::Mat theScores = scoresMat * V.t();
-//            cv::Mat theMean = mean1Mat * V.t();
-//            cv::Mat theIcovar;
-//            invert(A, theIcovar, DECOMP_SVD);
-//            double theDist = Mahalanobis(theScores, theMean, theIcovar);
-//            dwChisqr chi;
-//            double probability = chi.probability(cvCoe.rows(), theDist*theDist);
-
             outData.push_back(probability);
-//            outDistData.push_back(theDist);
         }
         outDataSet.push_back(outData);
-//        outDist->push_back(outDistData);
-    //    std::cout << scoresMat;
-    //    cv::FileStorage storage("test.xml", cv::FileStorage::WRITE);
-    //    storage << "scores" << scoresMat;
-    //    storage.release();
     }
     return outDataSet;
 }
@@ -780,7 +710,6 @@ dwDataSet dwLdaGm::cvaScores(dwRclList & inList)
     dwDataSet outDataSet;
 
     std::vector< QString > outHeader;
-//    outHeader.push_back("id");
     for(unsigned i=0; i < cvCoe.rows(); ++i)
     {
         dwData theData = cvCoe.at(i);
@@ -788,10 +717,6 @@ dwDataSet dwLdaGm::cvaScores(dwRclList & inList)
         outHeader.push_back(theString);
     }
     outDataSet.setHeader(outHeader);
-
-//    std::vector< QString > outHeader = cvMeans.getHeader();
-////    outHeader[0] = "id";
-//    outDataSet.setHeader(outHeader);
 
     std::vector< dwRCoordList > inVec = inList.list();
     for( unsigned i = 0; i < inVec.size(); ++i)
@@ -854,26 +779,6 @@ QImage dwLdaGm::cvaDiagram(dwRclList & inList,  unsigned cvX, unsigned cvY)
     pen.setColor(Qt::black);
     QBrush brush(Qt::black);
 
-//    std::vector< dwRCoordList > inVec = inList.lst();
-//    for( unsigned i = 0; i < inVec.size(); ++i)
-//    {
-//        dwRCoordList theList = inVec[i];
-////        theList.flip();//flip only coordinates in bitmap system
-//        theList.superimpose(reference);
-//        dwData inData;
-//        inData.fromRCoordList(theList);
-//        //paint data points
-//        dwData scores = cvCoe.CvaScores(inData);
-////        std::vector< double > scoresVec = scores.getData();
-//        if(scores.size() > cvY) //can be better checked
-//        {
-//            QRectF marker(QPointF(0,0), QPointF(0.1,0.1));
-//            QGraphicsRectItem * markerItem = scene.addRect(marker, pen, brush);
-////            markerItem->setPos(scoresVec[cvX], scoresVec[cvY]);
-//            markerItem->setPos(scores.at(cvX), scores.at(cvY));
-//        }
-//    }
-
     std::vector< QColor > color;
     color.push_back(Qt::black);  //1
     color.push_back(Qt::blue);
@@ -915,13 +820,6 @@ QImage dwLdaGm::cvaDiagram(dwRclList & inList,  unsigned cvX, unsigned cvY)
         cv::Mat eigenvalues, eigenvectors;
         cv::eigen(covmat, eigenvalues, eigenvectors);
 
-        //debug
-//        double eigenVec00 = eigenvectors.at<double>(0,0);
-//        double eigenVec01 = eigenvectors.at<double>(0,1);
-//        double eigenVec10 = eigenvectors.at<double>(1,0);
-//        double eigenVec11 = eigenvectors.at<double>(1,1);
-//        double eigenVal0 = eigenvalues.at<double>(0);
-//        double eigenVal1 = eigenvalues.at<double>(1);
         //Calculate the angle between the largest eigenvector and the x-axis
         double angleRad = atan2(eigenvectors.at<double>(0,cvY), eigenvectors.at<double>(0,cvX));
 
@@ -932,8 +830,6 @@ QImage dwLdaGm::cvaDiagram(dwRclList & inList,  unsigned cvX, unsigned cvY)
         double chisquare_val = 2.4477;
         halfmajoraxis[i]=chisquare_val*sqrt(eigenvalues.at<double>(0));
         halfminoraxis[i]=chisquare_val*sqrt(eigenvalues.at<double>(1));
-//        halfmajoraxis[i]=chisquare_val*sqrt(eigenvalues.at<double>(cvX));
-//        halfminoraxis[i]=chisquare_val*sqrt(eigenvalues.at<double>(cvY));
 
         pen.setColor(color[i % 15]);  //modulo - reminder of division
         QPointF topLeft(-halfmajoraxis[i], halfminoraxis[i]);
@@ -1136,20 +1032,17 @@ QImage dwLdaGm::cvaDiagram(dwRclList & inList,  unsigned cvX, unsigned cvY)
     for( unsigned i = 0; i < inVec.size(); ++i)
     {
         dwRCoordList theList = inVec[i];
-//        theList.flip();//flip only coordinates in bitmap system
         theList.superimpose(reference);
         dwData inData;
         inData.fromRCoordList(theList);
 
         //paint data points
         dwData scores = cvCoe.CvaScores(inData);
-//        std::vector< double > scoresVec = scores.getData();
         double markerSize = 0.005*sizeMax;
         if(scores.size() > cvY) //can be better checked
         {
             QRectF marker(QPointF(-markerSize,-markerSize), QPointF(markerSize,markerSize));
             QGraphicsRectItem * markerItem = scene.addRect(marker, pen, brush);
-//            markerItem->setPos(scoresVec[cvX], scoresVec[cvY]);
             markerItem->setPos(scores.at(cvX), scores.at(cvY));
         }
     }
@@ -1209,7 +1102,6 @@ dwDataSet dwLdaGm::confusionMat(dwDataSet inData, int idSize)
             continue; //no class in classification data
         // classify the row
         int theClas = classifyCv(theRow);
-//        int theClas = classifyCvDist(theRow);
         ++outTab[inClasIndex][theClas];
     }
 
@@ -1218,7 +1110,6 @@ dwDataSet dwLdaGm::confusionMat(dwDataSet inData, int idSize)
     outHeader.push_back("correct");
 
     dwDataSet outData;
-//    outData.setHeader(clasName);
     outData.setHeader(outHeader);
 
     std::vector< int > colTotal(clasName.size(),0);
@@ -1289,7 +1180,6 @@ dwDataSet dwLdaGm::confusionMatLoo(dwDataSet inData, int idSize)
             continue; //no class in classification data
         // classify the row
         int theClas = classifyCv(theRow);
-//        int theClas = classifyCvDist(theRow);
         ++outTab[inClasIndex][theClas];
     }
 
@@ -1298,7 +1188,6 @@ dwDataSet dwLdaGm::confusionMatLoo(dwDataSet inData, int idSize)
     outHeader.push_back("correct");
 
     dwDataSet outData;
-//    outData.setHeader(clasName);
     outData.setHeader(outHeader);
 
     std::vector< int > colTotal(clasName.size(),0);
@@ -1344,7 +1233,6 @@ double dwLdaGm::mahDist(dwData inData, dwData inMean, dwDataSet inCov)
     Mat meanMat = inMean.toCvMatDouble();
     Mat covmat = inCov.toCvMatDouble();
 
-    // problem with covmat inverse. It is not symetrical and sometimes MD is negative
     /// eigenvalue docomposition
     /// PCA of CVA scores
     cv::Mat E, V; // E - eigenvalues, V - coefficients
@@ -1374,8 +1262,16 @@ double dwLdaGm::mahDist(dwData inData, dwData inMean, dwDataSet inCov)
 // of the standard normal distribution
 double dwLdaGm::cdfProb(double inVal) const
 {
-    double outVal = -1;
-    // sqrt(pi()/8) = 0.626657069
-    outVal = 0.5*(1+sqrt(1-exp(-0.626657069*inVal*inVal)));
-    return outVal;
+    if(std::isnan(inVal))
+        return 0.5;
+
+    if(inVal == std::numeric_limits<double>::infinity())
+        return 1.0;
+    if(inVal == -std::numeric_limits<double>::infinity())
+        return 0.0;
+
+    const double absoluteVal = std::abs(inVal);
+    const double positiveProb =
+            0.5*(1.0+sqrt(1.0-exp(-0.626657069*absoluteVal*absoluteVal)));
+    return inVal < 0.0 ? 1.0-positiveProb : positiveProb;
 }
